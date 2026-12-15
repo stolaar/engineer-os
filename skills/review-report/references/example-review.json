@@ -1,0 +1,243 @@
+{
+  "title": "Billing webhook idempotency and retry header rollout",
+  "verdict": "changes_required",
+  "summary": "Core idempotency storage and webhook signing match BILL-412, but billing-worker still drops the new Idempotency-Key header on retry replays and an unrelated retry-backoff refactor was bundled into payments-api.",
+  "reviewed_at": "2026-12-10 21:30 UTC",
+  "ticket": {
+    "key": "BILL-412",
+    "title": "Enforce idempotent webhook delivery across billing services",
+    "url": "https://jira.example.com/browse/BILL-412"
+  },
+  "pull_requests": [
+    {
+      "repo": "payments-api",
+      "id": "#418",
+      "title": "Persist idempotency keys and emit Idempotency-Key header",
+      "url": "https://bitbucket.org/acme/payments-api/pull-requests/418",
+      "branch": "feat/bill-412-webhook-idempotency",
+      "author": "Maya Chen"
+    },
+    {
+      "repo": "billing-worker",
+      "id": "#204",
+      "title": "Deduplicate incoming webhook events by idempotency key",
+      "url": "https://bitbucket.org/acme/billing-worker/pull-requests/204",
+      "branch": "feat/bill-412-dedupe-consumer",
+      "author": "Liam Novak"
+    },
+    {
+      "repo": "event-contracts",
+      "id": "#89",
+      "title": "Add optional idempotency_key to InvoicePaidV2 schema",
+      "url": "https://bitbucket.org/acme/event-contracts/pull-requests/89",
+      "branch": "feat/bill-412-contract",
+      "author": "Maya Chen"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R1",
+      "requirement": "Generate a deterministic UUIDv5 idempotency key per invoice event and send it in the Idempotency-Key HTTP header.",
+      "source": "BILL-412 Acceptance Criteria #1",
+      "explicit": true,
+      "status": "met",
+      "evidence": [
+        "payments-api #418: src/webhooks/dispatcher.py (build_idempotency_key, send_webhook)",
+        "Covered by tests/test_dispatcher.py::test_sets_deterministic_idempotency_header"
+      ]
+    },
+    {
+      "id": "R2",
+      "requirement": "Preserve the original Idempotency-Key header across all dead-letter queue retry replays.",
+      "source": "BILL-412 Comment by Staff Eng (2026-12-08)",
+      "explicit": true,
+      "status": "not_met",
+      "evidence": "billing-worker #204 constructs a fresh header map in src/retry/replay.py::requeue_failed_webhook and omits Idempotency-Key."
+    },
+    {
+      "id": "R3",
+      "requirement": "Keep InvoicePaidV2 schema backwards compatible during rolling deployment so unpatched workers continue consuming events.",
+      "source": "Confluence: Webhook Reliability Spec, Section 3.2",
+      "explicit": true,
+      "status": "partially_met",
+      "evidence": [
+        "event-contracts #89 marks idempotency_key as optional in schemas/invoice_paid_v2.json",
+        "Gap: billing-worker #204 raises KeyError when consuming legacy messages without idempotency_key."
+      ]
+    },
+    {
+      "id": "R4",
+      "requirement": "Deduplication cache TTL in production Redis must be configured to at least 72 hours.",
+      "source": "BILL-412 Acceptance Criteria #4",
+      "explicit": true,
+      "status": "cannot_verify",
+      "evidence": "billing-worker reads DEDUPE_TTL_SECONDS from environment with a 259200s default, but production Helm values live in infra-deploy outside these PRs."
+    },
+    {
+      "id": "R5",
+      "requirement": "Emit a structured metric counter whenever a duplicate webhook is suppressed.",
+      "source": "Confluence: Webhook Reliability Spec, Observability",
+      "explicit": false,
+      "status": "met",
+      "evidence": "billing-worker #204: src/consumers/webhook_handler.py increments webhook_duplicates_suppressed_total; asserted in tests/test_handler.py."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "critical",
+      "title": "Consumer crashes on legacy InvoicePaidV2 messages lacking idempotency_key",
+      "category": "confirmed_issue",
+      "affected": [
+        "billing-worker #204 (src/consumers/webhook_handler.py)",
+        "event-contracts #89"
+      ],
+      "explanation": "Although event-contracts #89 defines idempotency_key as optional to support rolling deploys, billing-worker reads event['idempotency_key'] directly without a fallback. Deploying billing-worker before payments-api finishes rolling out will poison the queue.",
+      "evidence": "src/consumers/webhook_handler.py:42\nkey = payload[\"idempotency_key\"]  # raises KeyError on pre-rollout events",
+      "recommended_action": "Use payload.get(\"idempotency_key\") and fall back to deterministic derivation from invoice_id and event_version when the field is absent, with a unit test covering legacy payloads.",
+      "location": {
+        "pr": "billing-worker #204",
+        "file": "src/consumers/webhook_handler.py",
+        "line": 42
+      },
+      "comment": "This reads `payload[\"idempotency_key\"]` directly, so any InvoicePaidV2 event produced before payments-api #418 is rolled out raises KeyError and poisons the queue. event-contracts #89 makes the field optional for exactly this case. Could we use `payload.get(\"idempotency_key\")` and derive the key from `invoice_id` and `event_version` when it is missing, with a test for a legacy payload?"
+    },
+    {
+      "severity": "high",
+      "title": "DLQ replay drops Idempotency-Key header on retries",
+      "category": "confirmed_issue",
+      "affected": [
+        "billing-worker #204 (src/retry/replay.py)"
+      ],
+      "explanation": "When replaying failed webhook deliveries from the dead-letter queue, requeue_failed_webhook builds a minimal header dictionary containing only Content-Type and X-Signature, stripping Idempotency-Key and defeating downstream deduplication.",
+      "evidence": "src/retry/replay.py:78\nheaders = {\"Content-Type\": \"application/json\", \"X-Signature\": sig}",
+      "recommended_action": "Copy Idempotency-Key from the stored DLQ envelope into the replayed request headers and add an integration test for DLQ replay.",
+      "location": {
+        "pr": "billing-worker #204",
+        "file": "src/retry/replay.py",
+        "line": 78,
+        "line_end": 80
+      },
+      "comment": "The replayed request only carries Content-Type and X-Signature, so Idempotency-Key is dropped on every DLQ retry and downstream deduplication no longer works (BILL-412 comment from 2026-12-08). Please copy Idempotency-Key from the stored envelope into these headers and add an integration test for DLQ replay."
+    },
+    {
+      "severity": "medium",
+      "title": "Unpinned event-contracts package version in billing-worker",
+      "category": "potential_risk",
+      "affected": [
+        "billing-worker #204 (pyproject.toml)",
+        "event-contracts #89"
+      ],
+      "explanation": "billing-worker pins event-contracts>=2.4.0 instead of the exact release containing PR #89. If CI builds before event-contracts 2.5.0 is published, schema validation tests will run against 2.4.x.",
+      "evidence": "pyproject.toml:19\n\"event-contracts>=2.4.0,<3.0.0\"",
+      "recommended_action": "Release event-contracts first, then update billing-worker and payments-api to require >=2.5.0 before merging.",
+      "location": {
+        "pr": "billing-worker #204",
+        "file": "pyproject.toml",
+        "line": 19
+      },
+      "comment": "`event-contracts>=2.4.0` still allows a version without the optional idempotency_key field from event-contracts #89. Should this require >=2.5.0 once that release is published?"
+    }
+  ],
+  "out_of_scope": [
+    {
+      "pr": "payments-api #418",
+      "files": [
+        "src/http/backoff.py",
+        "tests/test_backoff.py"
+      ],
+      "description": "Replaces exponential jitter formula across all outbound HTTP clients with decorrelated jitter.",
+      "reason": "BILL-412 covers webhook idempotency only and does not request changes to global outbound retry timing.",
+      "risk": "risky",
+      "recommendation": "split"
+    },
+    {
+      "pr": "billing-worker #204",
+      "files": [
+        "Makefile"
+      ],
+      "description": "Adds a local docker-compose convenience target for developers.",
+      "reason": "Developer ergonomics tweak unrelated to ticket requirements.",
+      "risk": "harmless",
+      "recommendation": "keep"
+    }
+  ],
+  "relationships": [
+    {
+      "from_pr": "event-contracts #89",
+      "to_pr": "payments-api #418",
+      "boundary": "event_schema",
+      "status": "needs_coordination",
+      "description": "payments-api imports the updated InvoicePaidV2 serializer; event-contracts #89 must be merged and published first."
+    },
+    {
+      "from_pr": "payments-api #418",
+      "to_pr": "billing-worker #204",
+      "boundary": "api_contract",
+      "status": "breaking",
+      "description": "billing-worker assumes idempotency_key is always populated on InvoicePaidV2 events, breaking rolling-deploy compatibility with older payments-api instances."
+    },
+    {
+      "from_pr": "billing-worker #204",
+      "to_pr": "payments-api #418",
+      "boundary": "deployment_order",
+      "status": "needs_coordination",
+      "description": "Once the legacy fallback is added, deploy billing-worker before payments-api so duplicate suppression is active before producers emit the new header."
+    }
+  ],
+  "missing_changes": [
+    {
+      "repo": "billing-worker #204",
+      "related_requirement": "R2",
+      "description": "Preserve Idempotency-Key during DLQ replay and add a regression test asserting header parity across retries.",
+      "impact": "Without this change, retried webhooks can double-charge customers."
+    },
+    {
+      "repo": "billing-worker #204",
+      "related_requirement": "R3",
+      "description": "Add a fallback path when idempotency_key is missing from in-flight InvoicePaidV2 messages.",
+      "impact": "Prevents consumer crashes during rolling deployment."
+    },
+    {
+      "repo": "infra-deploy",
+      "related_requirement": "R4",
+      "description": "Verify or add DEDUPE_TTL_SECONDS=259200 in production Helm values.",
+      "impact": "Ensures production cache retention matches the 72-hour requirement."
+    }
+  ],
+  "unverified_assumptions": [
+    {
+      "assumption": "Production Redis cluster for billing-worker has sufficient memory headroom to store 72 hours of idempotency keys under peak billing runs.",
+      "owner_question": "Confirm estimated key volume and eviction policy (noeviction vs volatile-ttl) with Platform Ops before rollout."
+    },
+    {
+      "assumption": "Downstream webhook partners ignore unknown HTTP headers when Idempotency-Key is sent.",
+      "owner_question": "Confirm with Partner Engineering whether any strict webhook consumers whitelist request headers."
+    }
+  ],
+  "sources": [
+    {
+      "type": "ticket",
+      "ref": "BILL-412",
+      "title": "Enforce idempotent webhook delivery across billing services",
+      "url": "https://jira.example.com/browse/BILL-412",
+      "status": "read",
+      "note": "Description, acceptance criteria, and 6 comments reviewed; staff engineer comment on 2026-12-08 expanded retry replay requirement."
+    },
+    {
+      "type": "confluence",
+      "ref": "ARCH-902",
+      "title": "Webhook Reliability Specification",
+      "url": "https://confluence.example.com/pages/ARCH-902",
+      "status": "read",
+      "note": "Sections 3.2 (rolling deploy compatibility) and Observability reviewed."
+    },
+    {
+      "type": "linked_issue",
+      "ref": "INFRA-118",
+      "title": "Provision Redis TTL overrides for billing-worker",
+      "url": "https://jira.example.com/browse/INFRA-118",
+      "status": "unreadable",
+      "note": "Jira returned HTTP 403 (restricted project permissions); production TTL configuration could not be verified."
+    }
+  ]
+}

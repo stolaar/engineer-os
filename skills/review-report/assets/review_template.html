@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{PAGE_TITLE}}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #F6F8FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-hover: #F8FAFC;
+
+      --ink-primary: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      --accent: #1D4ED8;
+      --accent-hover: #1E40AF;
+      --accent-soft: #EFF6FF;
+
+      --status-pass-ink: #047857;
+      --status-pass-bg: #ECFDF5;
+      --status-pass-border: #A7F3D0;
+      --status-pass-bar: #059669;
+
+      --status-warn-ink: #92400E;
+      --status-warn-bg: #FFFBEB;
+      --status-warn-border: #FDE68A;
+      --status-warn-bar: #D97706;
+
+      --status-fail-ink: #B91C1C;
+      --status-fail-bg: #FEF2F2;
+      --status-fail-border: #FECACA;
+      --status-fail-bar: #DC2626;
+
+      --status-neutral-ink: #334155;
+      --status-neutral-bg: #F1F5F9;
+      --status-neutral-border: #CBD5E1;
+      --status-neutral-bar: #64748B;
+
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      /* Strict 3-size body scale below H1 and masthead wordmark */
+      --text-heading: 1.375rem; /* 22px */
+      --text-body: 0.9375rem;   /* 15px */
+      --text-sm: 0.8125rem;     /* 13px */
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --container-max: 1200px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 4.5rem;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-size: var(--text-body);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+      transition: color 160ms var(--ease-out);
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+    }
+
+    code, .mono {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sticky single-line masthead */
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+      transition: box-shadow 180ms var(--ease-out), border-color 180ms var(--ease-out);
+    }
+
+    .masthead.is-scrolled {
+      border-bottom-color: var(--border-strong);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .masthead-inner {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      height: 3.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand:hover {
+      color: var(--ink-primary);
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding: 0.25rem 0;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-links a {
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+      transition: color 160ms var(--ease-out);
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--accent);
+    }
+
+    .print-action {
+      appearance: none;
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0.375rem 0.75rem;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .print-action:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--ink-muted);
+    }
+
+    /* Main dossier layout */
+    .page-shell {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 2.25rem 1.5rem 4rem;
+    }
+
+    .dossier-header {
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .dossier-title {
+      margin: 0;
+      font-size: clamp(1.875rem, 3.2vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+      max-width: 34ch;
+    }
+
+    .dossier-meta {
+      margin: 0.75rem 0 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem 1.25rem;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+
+    /* Verdict and summary ledger */
+    .verdict-ledger {
+      margin-top: 1.5rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-left: 4px solid var(--status-neutral-bar);
+      border-radius: var(--radius-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+    }
+
+    .verdict-ledger.verdict--pass {
+      border-left-color: var(--status-pass-bar);
+    }
+
+    .verdict-ledger.verdict--changes_required {
+      border-left-color: var(--status-warn-bar);
+    }
+
+    .verdict-ledger.verdict--blocked {
+      border-left-color: var(--status-fail-bar);
+    }
+
+    .verdict-ledger.verdict--incomplete {
+      border-left-color: var(--status-neutral-bar);
+    }
+
+    .verdict-copy {
+      padding: 1.375rem 1.5rem;
+      border-right: 1px solid var(--border-hairline);
+    }
+
+    .verdict-label {
+      margin: 0 0 0.5rem;
+      font-size: var(--text-heading);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .verdict--pass .verdict-label {
+      color: var(--status-pass-ink);
+    }
+
+    .verdict--changes_required .verdict-label {
+      color: var(--status-warn-ink);
+    }
+
+    .verdict--blocked .verdict-label {
+      color: var(--status-fail-ink);
+    }
+
+    .verdict--incomplete .verdict-label {
+      color: var(--status-neutral-ink);
+    }
+
+    .verdict-summary {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: var(--text-body);
+      max-width: 65ch;
+    }
+
+    .ledger-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .metric-cell {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-hairline);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .metric-cell:nth-child(2n) {
+      border-right: none;
+    }
+
+    .metric-cell:nth-last-child(-n + 2) {
+      border-bottom: none;
+    }
+
+    .metric-value {
+      font-size: var(--text-heading);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-value--fail {
+      color: var(--status-fail-ink);
+    }
+
+    .metric-value--warn {
+      color: var(--status-warn-ink);
+    }
+
+    .metric-value--pass {
+      color: var(--status-pass-ink);
+    }
+
+    .metric-label {
+      margin-top: 0.25rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    /* Reviewed PRs strip */
+    .pr-strip {
+      margin-top: 1.5rem;
+    }
+
+    .subsection-heading {
+      margin: 0 0 0.75rem;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    /* Sections */
+    .review-section {
+      padding-top: 2.5rem;
+      padding-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .review-section:last-of-type {
+      border-bottom: none;
+      padding-bottom: 1rem;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: var(--text-heading);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .section-count {
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Coverage bar */
+    .coverage-bar-wrap {
+      margin-bottom: 1.25rem;
+    }
+
+    .coverage-track {
+      display: flex;
+      height: 8px;
+      width: 100%;
+      background-color: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      gap: 2px;
+    }
+
+    .coverage-seg {
+      height: 100%;
+    }
+
+    .coverage-seg--met {
+      background-color: var(--status-pass-bar);
+    }
+
+    .coverage-seg--partially_met {
+      background-color: var(--status-warn-bar);
+    }
+
+    .coverage-seg--not_met {
+      background-color: var(--status-fail-bar);
+    }
+
+    .coverage-seg--cannot_verify {
+      background-color: var(--status-neutral-bar);
+    }
+
+    .coverage-legend {
+      margin: 0.625rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Connected segmented filter control */
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      max-width: 100%;
+    }
+
+    .segmented-option {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .segmented-option input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+    }
+
+    .segmented-option label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3125rem 0.6875rem;
+      border-radius: 3px;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .segmented-option input:checked + label {
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .segmented-option input:focus-visible + label {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    .filter-select {
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      color: var(--ink-primary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0.375rem 0.625rem;
+      cursor: pointer;
+    }
+
+    /* Data tables */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: var(--text-body);
+    }
+
+    table.data-table thead th {
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    table.data-table tbody td {
+      padding: 0.875rem 1rem;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: top;
+      color: var(--ink-primary);
+    }
+
+    .cell-nowrap {
+      white-space: nowrap;
+    }
+
+    table.data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.data-table tbody tr:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .cell-id {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .cell-muted {
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+
+    .cell-prose {
+      min-width: 180px;
+      max-width: 48ch;
+      overflow-wrap: anywhere;
+    }
+
+    .evidence-list {
+      margin: 0;
+      padding-left: 1.125rem;
+      font-size: var(--text-body);
+    }
+
+    .evidence-list li + li {
+      margin-top: 0.25rem;
+    }
+
+    .file-list {
+      margin: 0.375rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .file-list li {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    /* Semantic status cells */
+    .status-cell {
+      display: inline-block;
+      padding: 0.1875rem 0.5625rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--status-neutral-border);
+      background-color: var(--status-neutral-bg);
+      color: var(--status-neutral-ink);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+
+    .status-cell--pass {
+      background-color: var(--status-pass-bg);
+      border-color: var(--status-pass-border);
+      color: var(--status-pass-ink);
+    }
+
+    .status-cell--warn {
+      background-color: var(--status-warn-bg);
+      border-color: var(--status-warn-border);
+      color: var(--status-warn-ink);
+    }
+
+    .status-cell--fail {
+      background-color: var(--status-fail-bg);
+      border-color: var(--status-fail-border);
+      color: var(--status-fail-ink);
+    }
+
+    .status-cell--neutral {
+      background-color: var(--status-neutral-bg);
+      border-color: var(--status-neutral-border);
+      color: var(--status-neutral-ink);
+    }
+
+    /* Findings architectural ledger */
+    .findings-list {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .finding-row {
+      padding: 1.375rem 1.5rem;
+      border-bottom: 1px solid var(--border-hairline);
+      border-left: 4px solid var(--status-neutral-bar);
+    }
+
+    .finding-row:last-child {
+      border-bottom: none;
+    }
+
+    .finding-row--critical,
+    .finding-row--high {
+      border-left-color: var(--status-fail-bar);
+    }
+
+    .finding-row--medium {
+      border-left-color: var(--status-warn-bar);
+    }
+
+    .finding-row--low {
+      border-left-color: var(--status-neutral-bar);
+    }
+
+    .finding-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+    }
+
+    .finding-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .finding-title {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .finding-kind {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .finding-affected {
+      margin: 0.5rem 0 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      word-break: break-word;
+    }
+
+    .finding-grid {
+      margin-top: 1rem;
+      padding-top: 0.875rem;
+      border-top: 1px solid var(--border-hairline);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .finding-field-label {
+      margin: 0 0 0.25rem;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .finding-field-value {
+      margin: 0;
+      font-size: var(--text-body);
+      color: var(--ink-primary);
+      max-width: 65ch;
+      white-space: pre-line;
+    }
+
+    .finding-field-value--mono {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      background-color: var(--bg-subtle);
+      padding: 0.625rem 0.75rem;
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Two-column editorial ledger for Missing Changes and Unverified Assumptions */
+    .split-ledger {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2.5rem;
+      align-items: start;
+    }
+
+    .split-column h2 {
+      margin: 0 0 1.25rem;
+      font-size: var(--text-heading);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .entry-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .entry-item {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .entry-item:last-child {
+      border-bottom: none;
+    }
+
+    .entry-meta {
+      margin: 0 0 0.375rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .entry-body {
+      margin: 0;
+      font-size: var(--text-body);
+      color: var(--ink-primary);
+      max-width: 65ch;
+    }
+
+    .entry-followup {
+      margin: 0.5rem 0 0;
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      max-width: 65ch;
+    }
+
+    .entry-followup strong {
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    /* Relationship connection cell */
+    .rel-pair {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-primary);
+    }
+
+    .rel-arrow {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Empty state */
+    .empty-state {
+      padding: 1.5rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      color: var(--ink-muted);
+      font-size: var(--text-body);
+      margin: 0;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Review comment drafts */
+    .comment-panel {
+      margin-top: 1rem;
+      padding: 0.875rem 1rem 1rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+
+    .comment-panel[data-decision="approved"] {
+      background-color: var(--status-pass-bg);
+      border-color: var(--status-pass-border);
+    }
+
+    .comment-panel[data-decision="skipped"] {
+      opacity: 0.72;
+    }
+
+    .comment-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.375rem 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .comment-panel-head .finding-field-label {
+      margin: 0;
+    }
+
+    .comment-target {
+      flex: 1 1 auto;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .comment-text {
+      display: block;
+      width: 100%;
+      min-height: 5.5rem;
+      resize: vertical;
+      padding: 0.625rem 0.75rem;
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.5;
+      color: var(--ink-primary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .comment-text:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: var(--accent);
+    }
+
+    .comment-text:disabled {
+      color: var(--ink-muted);
+      background-color: var(--bg-hover);
+    }
+
+    .comment-actions,
+    .publish-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .comment-error {
+      font-size: var(--text-sm);
+      color: var(--status-fail-ink);
+    }
+
+    .comment-link {
+      font-size: var(--text-sm);
+    }
+
+    .comment-panel[data-decision="posted"] {
+      background-color: var(--status-pass-bg);
+      border-color: var(--status-pass-border);
+    }
+
+    .comment-edited,
+    .publish-feedback {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .action-button {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 0.375rem 0.875rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      color: var(--ink-primary);
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .action-button:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--ink-muted);
+    }
+
+    .action-button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .action-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .action-button--approve {
+      color: var(--status-pass-ink);
+      border-color: var(--status-pass-border);
+      background-color: var(--status-pass-bg);
+    }
+
+    .action-button--approve:hover:not(:disabled) {
+      border-color: var(--status-pass-bar);
+      background-color: var(--status-pass-bg);
+    }
+
+    .action-button--primary {
+      color: #FFFFFF;
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .action-button--primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .action-button--quiet {
+      border-color: transparent;
+      background-color: transparent;
+      color: var(--ink-muted);
+    }
+
+    .action-button[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 1px currentColor;
+      font-weight: 600;
+    }
+
+    /* Publish panel */
+    .publish-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 1.25rem 1.5rem;
+    }
+
+    .publish-summary p {
+      margin: 0 0 0.375rem;
+    }
+
+    .publish-counts {
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .publish-list {
+      margin: 1rem 0 0;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .publish-list li {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .publish-item-target {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .publish-item-body {
+      margin: 0.25rem 0 0;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      max-width: 80ch;
+    }
+
+    .publish-panel .empty-state {
+      margin-top: 1rem;
+    }
+
+    /* Footer */
+    .dossier-footer {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 3rem;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+
+    /* Responsive layout */
+    @media (max-width: 960px) {
+      .verdict-ledger {
+        grid-template-columns: 1fr;
+      }
+
+      .verdict-copy {
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .finding-grid {
+        grid-template-columns: 1fr;
+        gap: 0.875rem;
+      }
+
+      .split-ledger {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .masthead-inner {
+        padding: 0 1rem;
+        gap: 0.75rem;
+      }
+
+      .print-action {
+        display: none;
+      }
+
+      .page-shell {
+        padding: 1.5rem 1rem 3rem;
+      }
+
+      .verdict-copy,
+      .finding-row {
+        padding: 1.125rem 1rem;
+      }
+
+      .metric-cell {
+        padding: 0.875rem 1rem;
+      }
+
+      .dossier-footer {
+        padding: 1.25rem 1rem 2.5rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF;
+      }
+
+      .masthead,
+      .filter-toolbar,
+      .comment-actions,
+      .publish-actions {
+        display: none !important;
+      }
+
+      .page-shell {
+        max-width: none;
+        padding: 0;
+      }
+
+      .table-scroll {
+        overflow: visible;
+      }
+
+      .finding-row,
+      .entry-item,
+      .verdict-ledger,
+      tr {
+        break-inside: avoid;
+      }
+
+      .is-hidden {
+        display: revert !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead" id="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke="#0F172A" stroke-width="2"/>
+          <rect x="10.5" y="10.5" width="11" height="11" rx="2" stroke="#1D4ED8" stroke-width="2" fill="#EFF6FF"/>
+        </svg>
+        <span>Review Report</span>
+      </a>
+      <nav class="nav-links" aria-label="Report sections">
+        <a href="#coverage">Coverage</a>
+        <a href="#findings">Findings</a>
+        <a href="#scope">Scope</a>
+        <a href="#relationships">Relationships</a>
+        <a href="#gaps">Gaps</a>
+        <a href="#sources">Sources</a>
+        <a href="#publish">Publish</a>
+      </nav>
+      <button type="button" class="print-action" id="print-button">Print or save PDF</button>
+    </div>
+  </header>
+
+  <main class="page-shell" id="top">
+    <section class="dossier-header" aria-labelledby="dossier-title">
+      <h1 class="dossier-title" id="dossier-title">{{TITLE}}</h1>
+      <p class="dossier-meta">{{META_LINE}}</p>
+
+      <div class="verdict-ledger verdict--{{VERDICT_CLASS}}">
+        <div class="verdict-copy">
+          <p class="verdict-label">{{VERDICT_LABEL}}</p>
+          <p class="verdict-summary">{{SUMMARY}}</p>
+        </div>
+        <div class="ledger-metrics" aria-label="Review counts">
+          <div class="metric-cell">
+            <span class="metric-value {{METRIC_REQ_CLASS}}">{{METRIC_REQ_VALUE}}</span>
+            <span class="metric-label">Requirements met</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-value {{METRIC_ISSUES_CLASS}}">{{METRIC_ISSUES_VALUE}}</span>
+            <span class="metric-label">Confirmed issues</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-value {{METRIC_RISKS_CLASS}}">{{METRIC_RISKS_VALUE}}</span>
+            <span class="metric-label">Potential risks</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-value {{METRIC_OOS_CLASS}}">{{METRIC_OOS_VALUE}}</span>
+            <span class="metric-label">Out-of-scope items</span>
+          </div>
+        </div>
+      </div>
+
+      {{PULL_REQUESTS_BLOCK}}
+    </section>
+
+    <section class="review-section" id="coverage" aria-labelledby="heading-coverage">
+      <div class="section-head">
+        <h2 id="heading-coverage">Requirements coverage</h2>
+        <span class="section-count" id="req-count-label">{{REQ_COUNT_LABEL}}</span>
+      </div>
+      {{COVERAGE_BAR_BLOCK}}
+      {{REQUIREMENTS_BLOCK}}
+    </section>
+
+    <section class="review-section" id="findings" aria-labelledby="heading-findings">
+      <div class="section-head">
+        <h2 id="heading-findings">Findings</h2>
+        <span class="section-count" id="finding-count-label">{{FINDING_COUNT_LABEL}}</span>
+      </div>
+      {{FINDINGS_BLOCK}}
+    </section>
+
+    <section class="review-section" id="scope" aria-labelledby="heading-scope">
+      <div class="section-head">
+        <h2 id="heading-scope">Out-of-scope changes</h2>
+        <span class="section-count">{{OOS_COUNT_LABEL}}</span>
+      </div>
+      {{OUT_OF_SCOPE_BLOCK}}
+    </section>
+
+    <section class="review-section" id="relationships" aria-labelledby="heading-relationships">
+      <div class="section-head">
+        <h2 id="heading-relationships">Relationships and integration boundaries</h2>
+        <span class="section-count">{{REL_COUNT_LABEL}}</span>
+      </div>
+      {{RELATIONSHIPS_BLOCK}}
+    </section>
+
+    <section class="review-section" id="gaps" aria-label="Missing changes and unverified assumptions">
+      <div class="split-ledger">
+        <div class="split-column">
+          <h2>Missing changes</h2>
+          {{MISSING_CHANGES_BLOCK}}
+        </div>
+        <div class="split-column">
+          <h2>Unverified assumptions</h2>
+          {{UNVERIFIED_ASSUMPTIONS_BLOCK}}
+        </div>
+      </div>
+    </section>
+
+    <section class="review-section" id="sources" aria-labelledby="heading-sources">
+      <div class="section-head">
+        <h2 id="heading-sources">Sources consulted</h2>
+        <span class="section-count">{{SOURCES_COUNT_LABEL}}</span>
+      </div>
+      {{SOURCES_BLOCK}}
+    </section>
+
+    <section class="review-section" id="publish" aria-labelledby="heading-publish">
+      <div class="section-head">
+        <h2 id="heading-publish">Publish review comments</h2>
+        <span class="section-count">{{PUBLISH_COUNT_LABEL}}</span>
+      </div>
+      {{PUBLISH_BLOCK}}
+    </section>
+  </main>
+
+  <footer class="dossier-footer">
+    <span>Generated with review-report</span>
+    <span class="tabular">Reviewed {{REVIEWED_AT}}</span>
+  </footer>
+
+  <script type="application/json" id="publish-data">{{PUBLISH_DATA}}</script>
+  <script>
+    (function () {
+      const masthead = document.getElementById("masthead");
+      if (masthead) {
+        const syncScroll = () => {
+          masthead.classList.toggle("is-scrolled", window.scrollY > 8);
+        };
+        window.addEventListener("scroll", syncScroll, { passive: true });
+        syncScroll();
+      }
+
+      const printButton = document.getElementById("print-button");
+      if (printButton) {
+        printButton.addEventListener("click", () => window.print());
+      }
+
+      const reqRadios = document.querySelectorAll('input[name="req-filter"]');
+      const reqRows = Array.from(document.querySelectorAll("[data-req-status]"));
+      const reqEmpty = document.getElementById("req-filter-empty");
+      const reqCountLabel = document.getElementById("req-count-label");
+      const reqTotal = reqRows.length;
+
+      function applyReqFilter() {
+        const active = document.querySelector('input[name="req-filter"]:checked');
+        const value = active ? active.value : "all";
+        let visible = 0;
+        for (const row of reqRows) {
+          const match = value === "all" || row.dataset.reqStatus === value;
+          row.classList.toggle("is-hidden", !match);
+          if (match) visible += 1;
+        }
+        if (reqEmpty) {
+          reqEmpty.classList.toggle("is-hidden", visible > 0);
+        }
+        if (reqCountLabel && reqTotal > 0) {
+          reqCountLabel.textContent = value === "all"
+            ? `${reqTotal} total`
+            : `${visible} of ${reqTotal} shown`;
+        }
+      }
+
+      reqRadios.forEach((radio) => radio.addEventListener("change", applyReqFilter));
+
+      const findingRadios = document.querySelectorAll('input[name="finding-category"]');
+      const severitySelect = document.getElementById("finding-severity-filter");
+      const findingRows = Array.from(document.querySelectorAll("[data-finding-severity]"));
+      const findingEmpty = document.getElementById("finding-filter-empty");
+      const findingCountLabel = document.getElementById("finding-count-label");
+      const findingTotal = findingRows.length;
+
+      function applyFindingFilter() {
+        const activeCat = document.querySelector('input[name="finding-category"]:checked');
+        const cat = activeCat ? activeCat.value : "all";
+        const sev = severitySelect ? severitySelect.value : "all";
+        let visible = 0;
+        for (const row of findingRows) {
+          const catMatch = cat === "all" || row.dataset.findingCategory === cat;
+          const sevMatch = sev === "all" || row.dataset.findingSeverity === sev;
+          const match = catMatch && sevMatch;
+          row.classList.toggle("is-hidden", !match);
+          if (match) visible += 1;
+        }
+        if (findingEmpty) {
+          findingEmpty.classList.toggle("is-hidden", visible > 0);
+        }
+        if (findingCountLabel && findingTotal > 0) {
+          findingCountLabel.textContent = (cat === "all" && sev === "all")
+            ? `${findingTotal} total`
+            : `${visible} of ${findingTotal} shown`;
+        }
+      }
+
+      findingRadios.forEach((radio) => radio.addEventListener("change", applyFindingFilter));
+      if (severitySelect) {
+        severitySelect.addEventListener("change", applyFindingFilter);
+      }
+
+      const dataNode = document.getElementById("publish-data");
+      const publishData = dataNode ? JSON.parse(dataNode.textContent) : { comments: [] };
+      const comments = publishData.comments || [];
+      if (comments.length === 0) {
+        return;
+      }
+
+      const STATE_LABELS = {
+        pending: ["Pending", "neutral"],
+        approved: ["Approved", "pass"],
+        skipped: ["Skipped", "warn"],
+        posted: ["Posted", "pass"],
+      };
+      const storageKey = publishData.storage_key;
+      const state = loadState();
+      const servedOverHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+      const publishUrl = servedOverHttp && publishData.publish_url && publishData.report_path ? publishData.publish_url : "";
+      let serviceReady = false;
+      const posted = {};
+      const failures = {};
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(storageKey);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (error) {
+          return {};
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(state));
+        } catch (error) {
+          return;
+        }
+      }
+
+      function entryFor(id) {
+        if (!state[id]) {
+          state[id] = { decision: "pending", body: null };
+        }
+        return state[id];
+      }
+
+      function originalBody(id) {
+        const comment = comments.find((item) => item.finding_id === id);
+        return comment ? comment.body : "";
+      }
+
+      function currentBody(id) {
+        const entry = state[id];
+        return entry && typeof entry.body === "string" ? entry.body : originalBody(id);
+      }
+
+      function formatTarget(comment) {
+        const lines = comment.line_end && comment.line_end !== comment.line
+          ? `${comment.line}-${comment.line_end}`
+          : `${comment.line}`;
+        return `${comment.pull_request.ref} / ${comment.file}:${lines}`;
+      }
+
+      function syncPanel(id) {
+        const entry = entryFor(id);
+        const panel = document.querySelector(`[data-comment-panel="${id}"]`);
+        if (!panel) return;
+        const isPosted = Boolean(posted[id]);
+        const decision = isPosted ? "posted" : entry.decision;
+        panel.dataset.decision = decision;
+        const [label, tone] = STATE_LABELS[decision];
+        const stateCell = panel.querySelector("[data-comment-state]");
+        stateCell.textContent = label;
+        stateCell.className = `status-cell status-cell--${tone} comment-state`;
+        const textarea = panel.querySelector("[data-comment-text]");
+        if (textarea.value !== currentBody(id)) {
+          textarea.value = currentBody(id);
+        }
+        textarea.disabled = isPosted || entry.decision === "skipped";
+        panel.querySelectorAll("[data-action]").forEach((button) => {
+          button.disabled = isPosted;
+        });
+        const link = panel.querySelector("[data-comment-link]");
+        if (isPosted && posted[id].url) {
+          link.href = posted[id].url;
+        }
+        link.classList.toggle("is-hidden", !(isPosted && posted[id].url));
+        const errorNode = panel.querySelector("[data-comment-error]");
+        errorNode.textContent = failures[id] ? `Not posted: ${failures[id]}` : "";
+        errorNode.classList.toggle("is-hidden", !failures[id]);
+        panel.querySelector("[data-comment-edited]").classList.toggle("is-hidden", currentBody(id) === originalBody(id));
+        panel.querySelector('[data-action="approve"]').setAttribute("aria-pressed", String(entry.decision === "approved"));
+        panel.querySelector('[data-action="skip"]').setAttribute("aria-pressed", String(entry.decision === "skipped"));
+      }
+
+      function approvedComments() {
+        return comments
+          .filter((comment) => !posted[comment.finding_id] && entryFor(comment.finding_id).decision === "approved")
+          .map((comment) => {
+            const body = currentBody(comment.finding_id).trim();
+            return { ...comment, body, edited: body !== comment.body.trim() };
+          })
+          .filter((comment) => comment.body.length > 0);
+      }
+
+      function buildPayload() {
+        return {
+          ticket: publishData.ticket,
+          review_title: publishData.review_title,
+          reviewed_at: publishData.reviewed_at,
+          approved_at: new Date().toISOString(),
+          comments: approvedComments(),
+        };
+      }
+
+      const publishList = document.getElementById("publish-list");
+      const publishEmpty = document.getElementById("publish-empty");
+      const publishCounts = document.getElementById("publish-counts");
+      const copyButton = document.getElementById("copy-publish");
+      const postButton = document.getElementById("post-publish");
+      let posting = false;
+      const helpServed = document.getElementById("publish-help-served");
+      const helpStatic = document.getElementById("publish-help-static");
+
+      function syncServiceMode() {
+        postButton.classList.toggle("is-hidden", !serviceReady);
+        copyButton.classList.toggle("action-button--primary", !serviceReady);
+        helpServed.classList.toggle("is-hidden", !serviceReady);
+        helpStatic.classList.toggle("is-hidden", serviceReady);
+      }
+
+      syncServiceMode();
+      const downloadButton = document.getElementById("download-publish");
+      const feedback = document.getElementById("publish-feedback");
+
+      function renderPublishPanel() {
+        const approved = approvedComments();
+        const counts = { pending: 0, approved: 0, skipped: 0, posted: 0 };
+        comments.forEach((comment) => {
+          counts[posted[comment.finding_id] ? "posted" : entryFor(comment.finding_id).decision] += 1;
+        });
+        const postedText = counts.posted ? `, ${counts.posted} posted` : "";
+        publishCounts.textContent = `${counts.approved} approved, ${counts.pending} pending, ${counts.skipped} skipped${postedText}`;
+        publishList.replaceChildren();
+        approved.forEach((comment) => {
+          const item = document.createElement("li");
+          const target = document.createElement("p");
+          target.className = "publish-item-target";
+          target.textContent = `${comment.finding_id} / ${formatTarget(comment)}${comment.edited ? " (edited)" : ""}`;
+          const body = document.createElement("p");
+          body.className = "publish-item-body";
+          body.textContent = comment.body;
+          item.append(target, body);
+          if (failures[comment.finding_id]) {
+            const error = document.createElement("p");
+            error.className = "comment-error";
+            error.textContent = `Not posted: ${failures[comment.finding_id]}`;
+            item.append(error);
+          }
+          publishList.append(item);
+        });
+        publishList.classList.toggle("is-hidden", approved.length === 0);
+        publishEmpty.classList.toggle("is-hidden", approved.length > 0);
+        copyButton.disabled = approved.length === 0;
+        postButton.disabled = posting || approved.length === 0;
+        downloadButton.disabled = approved.length === 0;
+      }
+
+      function refresh(id) {
+        if (id) {
+          syncPanel(id);
+        } else {
+          comments.forEach((comment) => syncPanel(comment.finding_id));
+        }
+        renderPublishPanel();
+        saveState();
+      }
+
+      function setFeedback(message) {
+        feedback.textContent = message;
+      }
+
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const id = button.dataset.finding;
+          const entry = entryFor(id);
+          const action = button.dataset.action;
+          if (action === "approve") {
+            entry.decision = entry.decision === "approved" ? "pending" : "approved";
+          } else if (action === "skip") {
+            entry.decision = entry.decision === "skipped" ? "pending" : "skipped";
+          } else if (action === "reset") {
+            entry.body = null;
+          }
+          setFeedback("");
+          refresh(id);
+        });
+      });
+
+      document.querySelectorAll("[data-comment-text]").forEach((textarea) => {
+        textarea.addEventListener("input", () => {
+          const id = textarea.dataset.commentText;
+          const entry = entryFor(id);
+          entry.body = textarea.value === originalBody(id) ? null : textarea.value;
+          setFeedback("");
+          refresh(id);
+        });
+      });
+
+      document.getElementById("approve-all").addEventListener("click", () => {
+        comments.forEach((comment) => {
+          const entry = entryFor(comment.finding_id);
+          if (entry.decision === "pending") {
+            entry.decision = "approved";
+          }
+        });
+        setFeedback("");
+        refresh();
+      });
+
+      document.getElementById("reset-decisions").addEventListener("click", () => {
+        comments.forEach((comment) => {
+          state[comment.finding_id] = { decision: "pending", body: null };
+        });
+        setFeedback("All decisions and edits were reset.");
+        refresh();
+      });
+
+      async function callServer(path, options) {
+        const response = await fetch(`${publishUrl}${path}`, {
+          ...options,
+          mode: "cors",
+          credentials: "omit",
+          headers: { "Content-Type": "application/json", "X-Review-Publish": "1" },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(payload.error || `HTTP ${response.status}`);
+        }
+        return payload;
+      }
+
+      async function connectService() {
+        try {
+          await callServer("/api/health", { method: "GET" });
+        } catch (error) {
+          return;
+        }
+        serviceReady = true;
+        syncServiceMode();
+        try {
+          const status = await callServer("/api/status", {
+            method: "POST",
+            body: JSON.stringify({ report: publishData.report_path }),
+          });
+          Object.entries(status.posted || {}).forEach(([id, entry]) => {
+            posted[id] = entry;
+          });
+          if (status.dry_run) {
+            setFeedback("Dry run: posting is simulated and nothing reaches Bitbucket.");
+          }
+          refresh();
+        } catch (error) {
+          setFeedback(`Could not read the publish status: ${error.message}`);
+        }
+      }
+
+      postButton.addEventListener("click", async () => {
+        const approved = approvedComments();
+        if (approved.length === 0) return;
+        const targets = new Set(approved.map((comment) => comment.pull_request.ref));
+        const question = `Post ${approved.length} comment${approved.length === 1 ? "" : "s"} to ${[...targets].join(", ")} on Bitbucket?`;
+        if (!window.confirm(question)) return;
+        posting = true;
+        setFeedback("Posting...");
+        refresh();
+        try {
+          const response = await callServer("/api/publish", {
+            method: "POST",
+            body: JSON.stringify({
+              report: publishData.report_path,
+              comments: approved.map((comment) => ({ finding_id: comment.finding_id, body: comment.body })),
+            }),
+          });
+          const tally = { posted: 0, already_posted: 0, failed: 0, dry_run: 0 };
+          (response.results || []).forEach((result) => {
+            tally[result.status] = (tally[result.status] || 0) + 1;
+            delete failures[result.finding_id];
+            if (result.status === "posted" || result.status === "already_posted") {
+              posted[result.finding_id] = { url: result.url };
+            } else if (result.error) {
+              failures[result.finding_id] = result.error;
+            }
+          });
+          const parts = [`${tally.posted} posted`];
+          if (tally.already_posted) parts.push(`${tally.already_posted} already posted`);
+          if (tally.failed) parts.push(`${tally.failed} failed`);
+          if (tally.dry_run) parts.push(`${tally.dry_run} simulated (dry run)`);
+          setFeedback(parts.join(", ") + ".");
+        } catch (error) {
+          setFeedback(`Posting failed: ${error.message}`);
+        } finally {
+          posting = false;
+          refresh();
+        }
+      });
+
+      function publishRequestText() {
+        const payload = buildPayload();
+        const header = [
+          "Publish these approved review comments with the reviewer agent.",
+          "Post each comment as an inline comment on its pull request, file and line, using the body exactly as written.",
+          "Post nothing else, and report the link of every comment posted.",
+        ].join(" ");
+        return `${header}\n\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n`;
+      }
+
+      copyButton.addEventListener("click", async () => {
+        const text = publishRequestText();
+        try {
+          await navigator.clipboard.writeText(text);
+          setFeedback("Publish request copied. Paste it into Claude to post the comments.");
+        } catch (error) {
+          const scratch = document.createElement("textarea");
+          scratch.value = text;
+          document.body.append(scratch);
+          scratch.select();
+          const copied = document.execCommand("copy");
+          scratch.remove();
+          setFeedback(copied ? "Publish request copied. Paste it into Claude to post the comments." : "Copy failed. Use Download JSON instead.");
+        }
+      });
+
+      downloadButton.addEventListener("click", () => {
+        const payload = buildPayload();
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        const slug = (publishData.ticket || "review").replace(/[^A-Za-z0-9_-]+/g, "-");
+        link.href = URL.createObjectURL(blob);
+        link.download = `review-publish-${slug}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(link.href);
+        setFeedback("Downloaded. Give the file to Claude to post the comments.");
+      });
+
+      refresh();
+      if (publishUrl) {
+        connectService();
+      }
+    })();
+  </script>
+</body>
+</html>

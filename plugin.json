@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "portable-agent-skills",
+  "version": "0.1.0",
+  "description": "Vendor-agnostic reusable Agent Skills."
+}
