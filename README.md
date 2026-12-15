@@ -10,6 +10,8 @@ Engineer OS includes a pure-Python 3.11+ CLI without external runtime dependenci
 uv tool install -e .
 ```
 
+See the [Professional Accountability Guide](docs/accountability-guide.md) for detailed entity lifecycles, status transitions, `eos capture` behavior (AI vs `--no-ai`), and worked daily examples.
+
 ### Quick start
 
 ```sh

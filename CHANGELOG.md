@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Strict structured operation schema and validator (`ai/operations.py`) verifying operation names, domain rules, and existing workspace entity IDs with explicit user confirmation before applying writes.
   - AI-assisted `eos capture` and `eos checkin` flows with `--no-ai`, `--interactive`, and automatic graceful fallback to deterministic mode on runtime unavailability or error.
   - Updated `eos doctor` with runtime detection and cloud-context privacy disclosure, plus updated `README.md` documentation.
+  - Added [docs/accountability-guide.md](docs/accountability-guide.md) documenting entity lifecycles, status transitions, `eos capture` behavior, and daily examples, linked from `README.md`.
 - Phase 2 active engagement & scheduling:
   - Structured JSONL logger (`logging_utils.py`) with owner-only permissions and secret key redaction.
   - Clock abstraction (`scheduling/clock.py`) and timezone/DST-aware checkpoint evaluator (`scheduling/planner.py`) supporting working days/hours, pause windows, snooze, duplicate prevention, max 1 reminder, and missed-checkpoint marking.
