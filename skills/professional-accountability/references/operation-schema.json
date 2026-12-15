@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["assistant_message", "questions", "proposed_operations"],
+  "properties": {
+    "assistant_message": { "type": "string" },
+    "questions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "proposed_operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["op"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "CreateResponsibility",
+              "UpdateResponsibility",
+              "CreateCommitment",
+              "CompleteCommitment",
+              "CreateWaitingItem",
+              "ResolveWaitingItem",
+              "ScheduleFollowUp",
+              "SetDailyObjective",
+              "CompleteObjective",
+              "CarryForwardObjective",
+              "RecordProgress",
+              "CreateBlocker",
+              "ResolveBlocker",
+              "CreateRisk",
+              "MitigateRisk",
+              "CreateAction"
+            ]
+          },
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "stakeholder": { "type": "string" },
+          "owner": { "type": "string" },
+          "due_date": { "type": "string" },
+          "follow_up_date": { "type": "string" },
+          "target_date": { "type": "string" },
+          "rank": { "type": "string", "enum": ["primary", "secondary"] },
+          "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+          "next_action": { "type": "string" },
+          "first_action": { "type": "string" },
+          "mitigation_action": { "type": "string" },
+          "kind": { "type": "string", "enum": ["progress", "interruption", "communication", "note"] },
+          "summary": { "type": "string" },
+          "note": { "type": "string" },
+          "record_progress": { "type": "boolean" },
+          "responsibility_id": { "type": "string" },
+          "project_id": { "type": "string" },
+          "objective_id": { "type": "string" }
+        }
+      }
+    }
+  }
+}

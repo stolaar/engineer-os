@@ -1,6 +1,57 @@
-# Portable Agent Skills
+# Engineer OS
 
-A vendor-agnostic home for reusable AI agent skills. Each skill has one canonical `SKILL.md`; vendor directories are installation targets, not sources of truth.
+An open-source, local-first, agent-agnostic toolkit for software engineers combining portable skills, sub-agent profiles, and persistent scheduled workflows. Each skill has one canonical `SKILL.md`; vendor directories are installation targets, not sources of truth.
+
+## Professional Accountability CLI (`eos`)
+
+Engineer OS includes a pure-Python 3.11+ CLI without external runtime dependencies. Install it globally in an isolated environment with `uv` (recommended), or run `./bin/eos` directly from the repository checkout:
+
+```sh
+uv tool install -e .
+```
+
+### Quick start
+
+```sh
+eos init                                          # initializes ~/.config/engineer-os and ~/.local/share/engineer-os
+eos responsibilities add "Database reliability" --priority high --next-action "Verify lag alert thresholds"
+eos commitments add "Share migration update" --stakeholder "Tech Lead" --due 2026-12-18
+eos waiting add "Staging capacity increase" --owner "Infra Team" --follow-up 2026-12-17
+eos today
+eos checkin morning                               # uses configured AI CLI, or pass --no-ai for deterministic mode
+eos capture "Promised a migration summary on Thursday"
+eos checkin midday
+eos checkin shutdown                              # generates daily/YYYY-MM-DD.md
+```
+
+### Scheduling & Linux desktop notifications
+
+Schedule working-day checkpoints via `systemd --user` timers (`Persistent=false` to avoid wake bursts):
+
+```sh
+./bin/eos schedule preview
+./bin/eos schedule install
+./bin/eos pause --until 2026-12-31 --reason "PTO"
+./bin/eos resume
+./bin/eos doctor
+```
+
+When a checkpoint becomes due, `eos trigger <checkpoint>` checks pause/working-hours/duplicate rules without invoking AI and sends a desktop notification via `notify-send`. If your `libnotify` version supports `--action` and `--wait`, `[Start]`, `[Snooze]`, and `[Skip]` buttons appear; otherwise it automatically falls back to a plain notification displaying the exact `eos checkin <checkpoint>` command.
+
+### AI Runtimes, Privacy & Local Data Control
+
+Engineer OS reuses your existing authenticated AI coding CLIs over their official interfaces (`antigravity` default, `codex`, `claude`) and works completely without AI (`--no-ai` or `provider = "none"`).
+
+- **Data transmission notice**: Local-first storage does not mean local AI inference. When an external AI CLI (`codex`, `claude`, `agy`) is invoked, only the bounded context assembled for that checkpoint (`<untrusted_workspace_data>` and your prompt) is passed to that provider; credentials files and unrelated workspaces are never included.
+- **Confirmation & audit trail**: AI proposes structured operations validated against domain schemas and existing IDs; state changes only persist after your explicit confirmation and are logged in SQLite `audit_log`.
+- **Inspect, export, back up, or delete**:
+  - Config: `~/.config/engineer-os/` (`0o600` files, `0o700` dirs)
+  - Workspace DB & daily Markdown summaries: `~/.local/share/engineer-os/workspaces/<name>/`
+  - Logs: `~/.local/state/engineer-os/logs/`
+  - Export / backup: `eos workspace export -o backup.json` and `eos workspace backup`
+  - Delete: remove `~/.config/engineer-os/workspaces/<name>.toml` and `~/.local/share/engineer-os/workspaces/<name>/`.
+
+## Portable Skills & Sub-Agent Profiles
 
 The layout follows the open Agent Skills convention, which is understood by Codex and supported by modern agent hosts:
 
@@ -47,11 +98,9 @@ Restart Codex or start a new session after installing. Codex discovers the skill
 
 Gemini agent environments discover project skills under `.agents/skills`. For a Gemini host with a different global location, use `--dest`.
 
-```
-
 ## Credentials
 
-Helpers that reach a data store read their own secrets from a shared credentials file at `~/.config/engineering-ai-setup/credentials.toml` (override with `ENGINEERING_AI_SETUP_CREDENTIALS` in the host environment). Agents never read it; they pass `--env <name>` and the helper resolves the connection, rejecting environments it does not support. The file must be `chmod 600`.
+Helpers that reach a data store read their own secrets from a shared credentials file at `~/.config/engineer-os/credentials.toml` (override with `ENGINEER_OS_CREDENTIALS` in the host environment). For backward compatibility, helpers also fall back to the legacy path `~/.config/engineering-ai-setup/credentials.toml` (`ENGINEERING_AI_SETUP_CREDENTIALS`). Agents never read it; they pass `--env <name>` and the helper resolves the connection, rejecting environments it does not support. The file must be `chmod 600`.
 
 ```toml
 [dev.clickhouse]
@@ -87,7 +136,7 @@ api_token = "..."     # Bitbucket API token with scopes read:pullrequest:bitbuck
 Description=review-report comment publish service
 
 [Service]
-ExecStart=%h/.pyenv/versions/3.13.12/bin/python3 %h/.claude/skills/review-report/scripts/publish_server.py --target work.bitbucket
+ExecStart=/path/to/python3.11+ %h/.claude/skills/review-report/scripts/publish_server.py --target work.bitbucket
 Restart=on-failure
 
 [Install]

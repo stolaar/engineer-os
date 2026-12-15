@@ -1,0 +1,22 @@
+name: professional-accountability
+version: 1
+description: Persistent daily and weekly professional accountability workflow covering responsibilities, commitments, waiting items, daily objectives, blockers, and risks.
+skill: professional-accountability
+checkpoints:
+  morning:
+    description: Review active state, commitments, and carry-overs to confirm a focused daily plan.
+    default_time: "09:00"
+    expected_duration_minutes: 3
+  midday:
+    description: Check progress, displaced priorities, immediate commitments, and blockers.
+    default_time: "13:00"
+    expected_duration_minutes: 2
+  shutdown:
+    description: Review completed work, emerging commitments, carry-overs, and tomorrow's first action.
+    default_time: "17:00"
+    expected_duration_minutes: 4
+  weekly:
+    description: Review weekly outcomes, responsibility attention, recurring blockers, and practical adjustments.
+    default_day: fri
+    default_time: "16:30"
+    expected_duration_minutes: 10

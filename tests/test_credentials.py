@@ -77,6 +77,32 @@ class CredentialsTest(unittest.TestCase):
             self.load()
         self.assertNotIn("s3cret-value", str(raised.exception))
 
+    def test_primary_env_var_takes_precedence_over_legacy_env_var(self) -> None:
+        primary_path = Path(self.directory.name) / "primary.toml"
+        primary_path.write_text(VALID.replace("reader", "primary-reader"), encoding="utf-8")
+        primary_path.chmod(0o600)
+        self.write(VALID)
+        with mock.patch.dict(os.environ, {credentials.PRIMARY_PATH_VARIABLE: str(primary_path)}):
+            self.assertEqual(self.load()["user"], "primary-reader")
+
+    def test_falls_back_to_legacy_default_path_when_only_legacy_exists(self) -> None:
+        default_path = Path(self.directory.name) / "engineer-os" / "credentials.toml"
+        legacy_path = Path(self.directory.name) / "engineering-ai-setup" / "credentials.toml"
+        legacy_path.parent.mkdir(parents=True)
+        legacy_path.write_text(VALID, encoding="utf-8")
+        legacy_path.chmod(0o600)
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(credentials, "DEFAULT_PATH", default_path),
+            mock.patch.object(credentials, "LEGACY_DEFAULT_PATH", legacy_path),
+        ):
+            os.environ.pop(credentials.PRIMARY_PATH_VARIABLE, None)
+            os.environ.pop(credentials.PATH_VARIABLE, None)
+            self.assertEqual(credentials.credentials_path(), legacy_path)
+            default_path.parent.mkdir(parents=True)
+            default_path.write_text(VALID, encoding="utf-8")
+            self.assertEqual(credentials.credentials_path(), default_path)
+
 
 class CopiesTest(unittest.TestCase):
     def test_every_skill_carries_an_identical_copy(self) -> None:

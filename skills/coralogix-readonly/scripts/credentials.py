@@ -8,7 +8,9 @@ import tomllib
 from pathlib import Path
 
 
-DEFAULT_PATH = Path.home() / ".config" / "engineering-ai-setup" / "credentials.toml"
+DEFAULT_PATH = Path.home() / ".config" / "engineer-os" / "credentials.toml"
+LEGACY_DEFAULT_PATH = Path.home() / ".config" / "engineering-ai-setup" / "credentials.toml"
+PRIMARY_PATH_VARIABLE = "ENGINEER_OS_CREDENTIALS"
 PATH_VARIABLE = "ENGINEERING_AI_SETUP_CREDENTIALS"
 
 
@@ -17,8 +19,15 @@ class CredentialsError(RuntimeError):
 
 
 def credentials_path() -> Path:
-    override = os.environ.get(PATH_VARIABLE)
-    return Path(override).expanduser() if override else DEFAULT_PATH
+    primary_override = os.environ.get(PRIMARY_PATH_VARIABLE)
+    if primary_override:
+        return Path(primary_override).expanduser()
+    legacy_override = os.environ.get(PATH_VARIABLE)
+    if legacy_override:
+        return Path(legacy_override).expanduser()
+    if DEFAULT_PATH.exists() or not LEGACY_DEFAULT_PATH.exists():
+        return DEFAULT_PATH
+    return LEGACY_DEFAULT_PATH
 
 
 def load_credentials(
