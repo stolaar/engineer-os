@@ -13,6 +13,7 @@ from typing import Any
 
 from engineer_os import __version__
 from engineer_os.config import (
+    VALID_TERMINALS,
     ConfigError,
     GlobalConfig,
     WorkspaceConfig,
@@ -37,7 +38,8 @@ from engineer_os.domain.models import (
 )
 from engineer_os.domain.validation import DomainValidationError
 from engineer_os.interaction.launcher import TerminalLauncher
-from engineer_os.interaction.notifications import LinuxDesktopNotifier, Notifier
+from engineer_os.interaction.menu import CAPTURE_KINDS, DesktopMenu, DesktopMenuError, DesktopMenuProtocol
+from engineer_os.interaction.notifications import LinuxDesktopNotifier, NotificationRequest, Notifier
 from engineer_os.logging_utils import StructuredLogger
 from engineer_os.paths import AppPaths, PathSecurityError, WorkspacePaths, validate_workspace_name, write_private_file
 from engineer_os.runtime.base import RuntimeAdapter
@@ -64,6 +66,7 @@ class CLIContext:
     notifier: Notifier
     launcher: TerminalLauncher
     scheduler: SystemdUserScheduler
+    menu: DesktopMenuProtocol
     runtime_override: RuntimeAdapter | None = None
 
 
@@ -289,10 +292,15 @@ def _cmd_workflow(ctx: CLIContext, args: argparse.Namespace) -> int:
     raise ConfigError(f"Unknown workflow action: {action}")
 
 
-def _cmd_today(ctx: CLIContext, _args: argparse.Namespace) -> int:
+def _cmd_today(ctx: CLIContext, args: argparse.Namespace) -> int:
     ws_paths, cfg, store = _open_workspace(ctx)
     svc = AccountabilityService(cfg, ws_paths, store, clock=ctx.clock)
     _emit(ctx, svc.snapshot_as_dict(), svc.format_today_summary())
+    if getattr(args, "hold", False) and not ctx.json_output:
+        try:
+            ctx.io.read_line("\nPress Enter to close...")
+        except EOFError:
+            pass
     return 0
 
 
@@ -598,6 +606,14 @@ def _cmd_checkin(ctx: CLIContext, args: argparse.Namespace) -> int:
     return 0
 
 
+def _maybe_hold(ctx: CLIContext, args: argparse.Namespace) -> None:
+    if getattr(args, "hold", False) and not ctx.json_output:
+        try:
+            ctx.io.read_line("\nPress Enter to close...")
+        except EOFError:
+            pass
+
+
 def _cmd_capture(ctx: CLIContext, args: argparse.Namespace) -> int:
     ws_paths, cfg, store = _open_workspace(ctx)
     svc = AccountabilityService(cfg, ws_paths, store, clock=ctx.clock)
@@ -617,10 +633,12 @@ def _cmd_capture(ctx: CLIContext, args: argparse.Namespace) -> int:
         )
         if not result["confirmed"]:
             _emit(ctx, result, "Capture cancelled; nothing persisted.")
+            _maybe_hold(ctx, args)
             return 0
         if result.get("ai_used"):
             summary = ", ".join(f"{a['op']} [{a['id']}]" for a in result["applied"]) or "no operations applied"
             _emit(ctx, result, f"Confirmed capture: {summary}.")
+            _maybe_hold(ctx, args)
             return 0
     else:
         result = svc.capture_deterministic(
@@ -636,8 +654,10 @@ def _cmd_capture(ctx: CLIContext, args: argparse.Namespace) -> int:
         )
         if not result["confirmed"]:
             _emit(ctx, result, "Capture cancelled; nothing persisted.")
+            _maybe_hold(ctx, args)
             return 0
     _emit(ctx, result, f"Captured {result['kind']} [{result['created']['id']}].")
+    _maybe_hold(ctx, args)
     return 0
 
 
@@ -812,7 +832,7 @@ def _cmd_runs(ctx: CLIContext, args: argparse.Namespace) -> int:
     raise ConfigError(f"Unknown runs action: {action}")
 
 
-def _cmd_doctor(ctx: CLIContext, _args: argparse.Namespace) -> int:
+def _cmd_doctor(ctx: CLIContext, args: argparse.Namespace) -> int:
     checks: list[dict[str, Any]] = []
     checks.append({"check": "python", "ok": sys.version_info >= (3, 11), "detail": sys.version.split()[0]})
 
@@ -849,10 +869,46 @@ def _cmd_doctor(ctx: CLIContext, _args: argparse.Namespace) -> int:
 
     notif_caps = ctx.notifier.capabilities()
     notif_detail = (
-        f"available={notif_caps['available']}, actions={notif_caps['supports_actions']}"
+        f"backend={notif_caps['backend']}, available={notif_caps['available']}, actions={notif_caps['supports_actions']}"
         + ("" if notif_caps["supports_actions"] else " (fallback: plain notification + CLI hint)")
     )
     checks.append({"check": "notifications", "ok": True, **notif_caps, "detail": notif_detail})
+
+    if getattr(args, "test_notification", False):
+        test_res = ctx.notifier.send(
+            NotificationRequest(
+                title="Engineer OS — Test notification",
+                body="Invoke Start, Snooze, or Skip to verify interactive notification actions.",
+                fallback_command="eos doctor",
+            )
+        )
+        test_detail = (
+            f"delivered={test_res.delivered}, backend={test_res.backend}, "
+            f"action={test_res.action_selected or 'none'}"
+            + (f" ({test_res.error})" if test_res.error else "")
+        )
+        checks.append(
+            {
+                "check": "notification_test",
+                "ok": test_res.delivered,
+                "delivered": test_res.delivered,
+                "backend": test_res.backend,
+                "supports_actions": test_res.supports_actions,
+                "action_selected": test_res.action_selected,
+                "error": test_res.error,
+                "detail": test_detail,
+            }
+        )
+
+    menu_backend = ctx.menu.detect_backend()
+    checks.append(
+        {
+            "check": "desktop_menu",
+            "ok": True,
+            "backend": menu_backend,
+            "detail": menu_backend or "none detected (install rofi or zenity for `eos menu`)",
+        }
+    )
 
     term_backend = ctx.launcher.detect_backend(term_pref)
     checks.append(
@@ -884,6 +940,140 @@ def _cmd_doctor(ctx: CLIContext, _args: argparse.Namespace) -> int:
     )
     _emit(ctx, {"ok": all_ok, "checks": checks}, "\n".join(lines))
     return 0 if all_ok else 1
+
+
+def _notify_info(ctx: CLIContext, title: str, body: str) -> None:
+    ctx.notifier.send(NotificationRequest(title=title, body=body, actions=()))
+
+
+def _cmd_menu(ctx: CLIContext, args: argparse.Namespace) -> int:
+    ws_paths, cfg, store = _open_workspace(ctx)
+    menu = ctx.menu
+    if args.backend != "auto" and isinstance(menu, DesktopMenu):
+        menu = DesktopMenu(preference=args.backend, runner=menu.runner, which_fn=menu._which)
+
+    is_paused = bool(cfg.schedule.paused_until)
+    pause_label = "Resume notifications" if is_paused else "Pause notifications"
+    menu_entries: list[tuple[str, str]] = [
+        ("Quick capture", "capture"),
+        ("Check-in: morning", "morning"),
+        ("Check-in: midday", "midday"),
+        ("Check-in: shutdown", "shutdown"),
+        ("Today's summary", "today"),
+        (pause_label, "toggle-pause"),
+    ]
+
+    action = args.action
+    if action is None:
+        choice = menu.pick(f"Engineer OS ({cfg.name})", [label for label, _ in menu_entries])
+        if not choice:
+            _emit(ctx, {"cancelled": True}, "Menu cancelled.")
+            return 0
+        action = dict(menu_entries)[choice]
+
+    terminal_pref = args.terminal or cfg.notifications.terminal
+
+    if action == "capture":
+        text = menu.prompt_text(f"Capture ({cfg.name})")
+        if not text:
+            _emit(ctx, {"action": "capture", "cancelled": True}, "Capture cancelled.")
+            return 0
+        if args.no_ai or cfg.agent.provider == "none":
+            kind = args.kind or menu.pick("Capture kind", CAPTURE_KINDS)
+            if not kind:
+                _emit(ctx, {"action": "capture", "cancelled": True}, "Capture cancelled.")
+                return 0
+            svc = AccountabilityService(cfg, ws_paths, store, clock=ctx.clock)
+            result = svc.capture_deterministic(text, kind=kind, auto_confirm=True)
+            created_id = result["created"]["id"]
+            msg = f"Captured {result['kind']} [{created_id}]: {text}"
+            if cfg.notifications.enabled:
+                _notify_info(ctx, f"Engineer OS — Captured {result['kind']}", f"[{created_id}] {text}")
+            _emit(ctx, {"action": "capture", "result": result}, msg)
+            return 0
+        capture_args = ["capture", "--hold"]
+        if args.kind:
+            capture_args.extend(["--kind", args.kind])
+        capture_args.append(text)
+        launch = ctx.launcher.launch_eos_command(
+            capture_args,
+            cfg.name,
+            window_name="eos-capture",
+            preference=terminal_pref,
+            tmux_session=cfg.notifications.tmux_session,
+        )
+        payload = {
+            "action": "capture",
+            "launched": launch.launched,
+            "backend": launch.backend,
+            "error": launch.error,
+        }
+        _emit(
+            ctx,
+            payload,
+            f"Launched AI capture via {launch.backend}." if launch.launched else f"Launch failed: {launch.error}",
+        )
+        return 0 if launch.launched else 1
+
+    if action in ("morning", "midday", "shutdown"):
+        launch = ctx.launcher.launch_checkin(
+            action,
+            cfg.name,
+            preference=terminal_pref,
+            tmux_session=cfg.notifications.tmux_session,
+        )
+        payload = {
+            "action": action,
+            "launched": launch.launched,
+            "backend": launch.backend,
+            "error": launch.error,
+        }
+        _emit(
+            ctx,
+            payload,
+            f"Launched {action} check-in via {launch.backend}." if launch.launched else f"Launch failed: {launch.error}",
+        )
+        return 0 if launch.launched else 1
+
+    if action == "today":
+        launch = ctx.launcher.launch_eos_command(
+            ["today", "--hold"],
+            cfg.name,
+            window_name="eos-today",
+            preference=terminal_pref,
+            tmux_session=cfg.notifications.tmux_session,
+        )
+        payload = {
+            "action": "today",
+            "launched": launch.launched,
+            "backend": launch.backend,
+            "error": launch.error,
+        }
+        _emit(
+            ctx,
+            payload,
+            f"Opened today's summary via {launch.backend}." if launch.launched else f"Launch failed: {launch.error}",
+        )
+        return 0 if launch.launched else 1
+
+    if action == "toggle-pause":
+        if is_paused:
+            updated = with_paused(cfg, paused_until=None, reason=None)
+            save_workspace_config(ws_paths, updated)
+            msg = f"Resumed workspace '{updated.name}'."
+            if cfg.notifications.enabled:
+                _notify_info(ctx, "Engineer OS", msg)
+            _emit(ctx, {"action": "toggle-pause", "paused_until": None}, msg)
+        else:
+            updated = with_paused(cfg, paused_until="indefinite", reason="Paused via desktop menu")
+            save_workspace_config(ws_paths, updated)
+            msg = f"Paused workspace '{updated.name}' (indefinite)."
+            if cfg.notifications.enabled:
+                _notify_info(ctx, "Engineer OS", msg)
+            _emit(ctx, {"action": "toggle-pause", "paused_until": "indefinite"}, msg)
+        return 0
+
+    raise ConfigError(f"Unknown menu action: {action}")
 
 
 # --- Parser builder ---
@@ -947,7 +1137,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_wf_dis.add_argument("name")
 
     # today
-    sub.add_parser("today", parents=[common], help="Show deterministic accountability snapshot for today.")
+    p_today = sub.add_parser("today", parents=[common], help="Show deterministic accountability snapshot for today.")
+    p_today.add_argument("--hold", action="store_true", help="Wait for Enter before exiting (useful in terminal popups).")
 
     # responsibilities
     p_resp = sub.add_parser("responsibilities", parents=[common], help="Manage ongoing responsibilities.")
@@ -1119,6 +1310,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cap.add_argument("--priority", choices=[p.value for p in Priority], default="medium")
     p_cap.add_argument("--no-ai", action="store_true", help="Force deterministic capture without AI.")
     p_cap.add_argument("-y", "--yes", action="store_true", help="Confirm without prompting.")
+    p_cap.add_argument("--hold", action="store_true", help="Wait for Enter before exiting (useful in terminal popups).")
 
     # trigger, pause, resume, schedule, runs
     p_trig = sub.add_parser("trigger", parents=[common], help="Evaluate and trigger a scheduled checkpoint.")
@@ -1151,9 +1343,45 @@ def build_parser() -> argparse.ArgumentParser:
     p_runs_snooze.add_argument("--minutes", type=int)
     p_runs.set_defaults(date=None, limit=20)
 
-    # status & doctor
+    # status, doctor, menu
     sub.add_parser("status", parents=[common], help="Show workspace health, pause state, and today's summary counts.")
-    sub.add_parser("doctor", parents=[common], help="Verify environment, persistence, scheduling, and runtime health.")
+    p_doc = sub.add_parser("doctor", parents=[common], help="Verify environment, persistence, scheduling, and runtime health.")
+    p_doc.add_argument(
+        "--test-notification",
+        action="store_true",
+        help="Send an interactive test notification using the active notifier backend.",
+    )
+    p_menu = sub.add_parser(
+        "menu",
+        parents=[common],
+        help="Open a rofi/zenity desktop menu for quick capture, check-ins, and pause toggles.",
+    )
+    p_menu.add_argument(
+        "--action",
+        choices=("capture", "morning", "midday", "shutdown", "today", "toggle-pause"),
+        help="Jump directly to a single menu action (useful for dedicated hotkeys).",
+    )
+    p_menu.add_argument(
+        "--kind",
+        choices=CAPTURE_KINDS,
+        help="Skip the kind picker when using `--action capture`.",
+    )
+    p_menu.add_argument(
+        "--backend",
+        choices=("auto", "rofi", "zenity"),
+        default="auto",
+        help="Desktop prompt backend (default: auto-detect rofi then zenity).",
+    )
+    p_menu.add_argument(
+        "--terminal",
+        choices=VALID_TERMINALS,
+        help="Override terminal emulator for launched sessions (e.g. kitty, alacritty, tmux).",
+    )
+    p_menu.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Use deterministic rofi-only capture without opening an AI confirmation terminal.",
+    )
 
     return parser
 
@@ -1167,6 +1395,7 @@ def main(
     notifier: Notifier | None = None,
     launcher: TerminalLauncher | None = None,
     scheduler: SystemdUserScheduler | None = None,
+    menu: DesktopMenuProtocol | None = None,
     runtime_adapter: RuntimeAdapter | None = None,
 ) -> int:
     parser = build_parser()
@@ -1187,6 +1416,7 @@ def main(
         notifier=notifier or LinuxDesktopNotifier(),
         launcher=launcher or TerminalLauncher(),
         scheduler=scheduler or SystemdUserScheduler(),
+        menu=menu or DesktopMenu(),
         runtime_override=runtime_adapter,
     )
     handlers = {
@@ -1210,11 +1440,13 @@ def main(
         "runs": _cmd_runs,
         "status": _cmd_status,
         "doctor": _cmd_doctor,
+        "menu": _cmd_menu,
     }
     try:
         return handlers[args.command](ctx, args)
     except (
         ConfigError,
+        DesktopMenuError,
         DomainValidationError,
         PathSecurityError,
         SchedulerError,
@@ -1225,4 +1457,5 @@ def main(
             console.write_line(json.dumps({"error": str(exc)}))
         else:
             sys.stderr.write(f"ERROR: {exc}\n")
+            _maybe_hold(ctx, args)
         return 1

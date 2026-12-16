@@ -229,7 +229,8 @@ def validate_operations(
                 params["record_progress"] = bool(item.get("record_progress", False))
             elif op == "CreateCommitment":
                 params["title"] = require_non_empty(item.get("title", ""), "title")
-                params["stakeholder"] = require_non_empty(item.get("stakeholder", ""), "stakeholder")
+                stakeholder_raw = str(item.get("stakeholder") or item.get("owner") or "").strip()
+                params["stakeholder"] = stakeholder_raw or "unspecified"
                 params["description"] = str(item.get("description") or "")
                 params["priority"] = _priority(item)
                 params["due_date"] = validate_iso_date(item.get("due_date"), "due_date")
@@ -243,7 +244,8 @@ def validate_operations(
                 params["note"] = item.get("note")
             elif op == "CreateWaitingItem":
                 params["title"] = require_non_empty(item.get("title", ""), "title")
-                params["owner"] = require_non_empty(item.get("owner", ""), "owner")
+                owner_raw = str(item.get("owner") or item.get("stakeholder") or "").strip()
+                params["owner"] = owner_raw or "unspecified"
                 params["follow_up_date"] = validate_iso_date(
                     item.get("follow_up_date") or default_date.isoformat(), "follow_up_date", required=True
                 )

@@ -96,6 +96,78 @@ class RuntimeAdaptersTest(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertIn("not found", res.error or "")
 
+    def test_antigravity_adapter_passes_print_prompt_and_parses_envelope(self) -> None:
+        recorded: list[tuple[list[str], str | None]] = []
+
+        def fake_exec(argv: list[str], stdin: str | None, _timeout: int, _cwd: Path | None) -> ProcessOutcome:
+            recorded.append((list(argv), stdin))
+            envelope = {
+                "conversation_id": "abc-123",
+                "status": "SUCCESS",
+                "response": json.dumps(
+                    {
+                        "assistant_message": "From response fallback",
+                        "questions": [],
+                        "proposed_operations": [],
+                    }
+                ),
+                "structured_output": {
+                    "assistant_message": "Captured commitment to Alex.",
+                    "questions": [],
+                    "proposed_operations": [{"op": "CreateCommitment", "title": "Update", "stakeholder": "Alex"}],
+                },
+            }
+            return ProcessOutcome(0, json.dumps(envelope), "")
+
+        adapter = AntigravityRuntimeAdapter(binary_path="/usr/bin/agy", executor=fake_exec)  # type: ignore[arg-type]
+        res = adapter.run_non_interactive("Promised Alex", json_schema={"type": "object"})
+        self.assertTrue(res.ok)
+        assert res.parsed_json is not None
+        self.assertEqual(res.parsed_json["assistant_message"], "Captured commitment to Alex.")
+        argv, stdin = recorded[0]
+        self.assertIn("--print=Promised Alex", argv)
+        self.assertIn("--disable-slash-commands", argv)
+        self.assertIsNone(stdin)
+
+        # Fallback to `response` string when `structured_output` is omitted
+        def fake_exec_response_only(
+            _argv: list[str], _stdin: str | None, _timeout: int, _cwd: Path | None
+        ) -> ProcessOutcome:
+            envelope = {
+                "conversation_id": "abc-456",
+                "status": "SUCCESS",
+                "response": json.dumps(
+                    {
+                        "assistant_message": "Parsed from response string.",
+                        "questions": [],
+                        "proposed_operations": [],
+                    }
+                ),
+            }
+            return ProcessOutcome(0, json.dumps(envelope), "")
+
+        adapter_resp = AntigravityRuntimeAdapter(
+            binary_path="/usr/bin/agy",
+            executor=fake_exec_response_only,  # type: ignore[arg-type]
+        )
+        res_resp = adapter_resp.run_non_interactive("Note", json_schema={"type": "object"})
+        self.assertTrue(res_resp.ok)
+        assert res_resp.parsed_json is not None
+        self.assertEqual(res_resp.parsed_json["assistant_message"], "Parsed from response string.")
+
+        # Envelope status=ERROR returns failure cleanly
+        adapter_err = AntigravityRuntimeAdapter(
+            binary_path="/usr/bin/agy",
+            executor=lambda *_a: ProcessOutcome(
+                0,
+                json.dumps({"conversation_id": "err-1", "status": "ERROR", "error": "INVALID_ARGUMENT"}),
+                "",
+            ),  # type: ignore[arg-type]
+        )
+        res_err = adapter_err.run_non_interactive("Note", json_schema={"type": "object"})
+        self.assertFalse(res_err.ok)
+        self.assertIn("INVALID_ARGUMENT", res_err.error or "")
+
     def test_registry_none_provider(self) -> None:
         self.assertIsNone(get_runtime_adapter("none"))
         self.assertIsNotNone(get_runtime_adapter("codex"))

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Desktop ergonomics quick win:
+  - Added `dunstify` actionable notification backend (`-A key,Label`) in `interaction/notifications.py`, automatically selected when `notify-send` lacks `--action`/`--wait` (e.g. `libnotify` 0.7.9).
+  - Added `rofi` / `zenity` desktop launcher (`interaction/menu.py`) and `eos menu` CLI (`--action capture|morning|midday|shutdown|today|toggle-pause`, `--kind`, `--backend`) for zero-terminal quick capture and one-hotkey check-ins.
+  - Added `--hold` flag to `eos today` and generalized `TerminalLauncher.launch_eos_command` for terminal popup views; updated `eos doctor` to report the active notification backend and desktop menu backend.
 - Phase 3 AI runtime integration & context continuity:
   - Capability-based `RuntimeAdapter` contract (`runtime/base.py`) and registry (`runtime/registry.py`) with `CodexRuntimeAdapter` (`codex`, primary), `ClaudeRuntimeAdapter` (`claude`, secondary), and `AntigravityRuntimeAdapter` (`agy`, experimental).
   - Controlled `ContextAssembler` (`ai/context.py`) with item/character caps, explicit `<trusted_workflow_instructions>` / `<untrusted_workspace_data>` / `<user_input>` trust delimiters, and workspace/credential isolation.
@@ -39,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `0003-workspace-persistence-sqlite-and-markdown.md`
   - `0004-runtime-adapter-and-agent-integration.md`
   - `0005-scheduling-and-linux-notifications.md`
+
+### Fixed
+- Fixed `ContextAssembler.assemble` in `ai/context.py` crashing with `TypeError: argument of type 'Objective' is not iterable` when `today_objectives` or `unfinished_previous_objectives` were non-empty.
+- Fixed `TerminalLauncher` in `interaction/launcher.py` to use `sys.executable` instead of `shutil.which("python3")` so launched terminal sessions inherit the active Python 3.11+ interpreter under minimal desktop/i3 `PATH`s.
+- Fixed `AntigravityRuntimeAdapter.run_non_interactive` to pass prompts via `--print=<prompt>` (since `agy --print -` treats `-` literally), add `--disable-slash-commands`, and unwrap `agy`'s JSON output envelope (`structured_output` / `response` / `status: "ERROR"`).
 
 ### Changed
 - Set `antigravity` as the default AI runtime provider for `eos init` and `eos workspace create`.

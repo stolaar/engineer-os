@@ -38,7 +38,24 @@ Schedule working-day checkpoints via `systemd --user` timers (`Persistent=false`
 ./bin/eos doctor
 ```
 
-When a checkpoint becomes due, `eos trigger <checkpoint>` checks pause/working-hours/duplicate rules without invoking AI and sends a desktop notification via `notify-send`. If your `libnotify` version supports `--action` and `--wait`, `[Start]`, `[Snooze]`, and `[Skip]` buttons appear; otherwise it automatically falls back to a plain notification displaying the exact `eos checkin <checkpoint>` command.
+When a checkpoint becomes due, `eos trigger <checkpoint>` checks pause/working-hours/duplicate rules without invoking AI and sends an actionable desktop notification (`[Start]`, `[Snooze]`, `[Skip]`). It uses `notify-send` when `--action`/`--wait` are supported, automatically switches to `dunstify` when available on older `libnotify` systems (such as 0.7.9), and otherwise falls back to a plain notification displaying the exact `eos checkin <checkpoint>` command.
+
+### Desktop menu & i3 hotkeys (`eos menu`)
+
+Trigger quick captures, check-ins, today's summary, or pause/resume without opening a terminal first using `rofi` (or `zenity` fallback):
+
+```sh
+eos menu                          # open interactive action picker
+eos menu --action capture         # jump straight to quick capture prompt
+eos menu --action morning         # launch morning check-in in your terminal
+```
+
+Example `~/.config/i3/config` bindings:
+
+```ini
+bindsym $mod+e exec --no-startup-id eos menu
+bindsym $mod+Shift+e exec --no-startup-id eos menu --action capture
+```
 
 ### AI Runtimes, Privacy & Local Data Control
 

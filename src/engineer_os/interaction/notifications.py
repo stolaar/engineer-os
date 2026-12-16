@@ -73,51 +73,80 @@ class Notifier(Protocol):
 
 
 class LinuxDesktopNotifier:
-    """Notifier using `notify-send` with automatic fallback when `--action` is unavailable."""
+    """Notifier using `notify-send` or `dunstify` with capability-aware action support."""
 
     def __init__(
         self,
         *,
         notify_send_path: str | None = None,
+        dunstify_path: str | None = None,
         runner: NotifyRunner | None = None,
         which_fn: Callable[[str], str | None] = shutil.which,
     ) -> None:
         self._explicit_binary = notify_send_path
+        self._explicit_dunstify = dunstify_path
         self._which = which_fn
         self.runner: NotifyRunner = runner or default_notify_runner
 
-    def _binary(self) -> str | None:
+    def _notify_send_binary(self) -> str | None:
         return self._explicit_binary if self._explicit_binary is not None else self._which("notify-send")
+
+    def _dunstify_binary(self) -> str | None:
+        if self._explicit_dunstify is not None:
+            return self._explicit_dunstify
+        if self._explicit_binary is not None:
+            # Respect explicit notify_send_path override without implicitly switching backends.
+            return None
+        return self._which("dunstify")
 
     def supports_actions(self, binary: str) -> bool:
         help_res = self.runner([binary, "--help"], 5)
         combined = f"{help_res.stdout}\n{help_res.stderr}"
         return "--action" in combined and "--wait" in combined
 
+    def _select_backend(self) -> tuple[str, str | None, bool]:
+        """Select the best available backend: `(backend_name, binary_path, supports_actions)`."""
+        if self._explicit_dunstify is not None:
+            return ("dunstify", self._explicit_dunstify, True)
+
+        notify_bin = self._notify_send_binary()
+        if notify_bin and self.supports_actions(notify_bin):
+            return ("notify-send", notify_bin, True)
+
+        dunstify_bin = self._dunstify_binary()
+        if dunstify_bin:
+            return ("dunstify", dunstify_bin, True)
+
+        if notify_bin:
+            return ("notify-send", notify_bin, False)
+
+        return ("notify-send", None, False)
+
     def capabilities(self) -> dict[str, object]:
-        binary = self._binary()
+        backend, binary, actions_ok = self._select_backend()
         if not binary:
-            return {"available": False, "backend": "notify-send", "supports_actions": False}
-        actions_ok = self.supports_actions(binary)
+            return {"available": False, "backend": backend, "supports_actions": False}
         return {
             "available": True,
-            "backend": "notify-send",
+            "backend": backend,
             "binary": binary,
             "supports_actions": actions_ok,
         }
 
     def send(self, request: NotificationRequest) -> NotificationResult:
-        binary = self._binary()
+        backend, binary, actions_ok = self._select_backend()
         if not binary:
             return NotificationResult(
                 delivered=False,
-                backend="notify-send",
+                backend=backend,
                 supports_actions=False,
-                error="notify-send not found; use CLI command directly.",
+                error="notify-send not found (and dunstify unavailable); use CLI command directly.",
             )
 
-        actions_ok = self.supports_actions(binary)
         body = request.body
+        if backend == "dunstify":
+            return self._send_dunstify(binary, request)
+
         argv: list[str] = [binary, "-a", "Engineer OS", "-u", request.urgency]
 
         if actions_ok and request.actions:
@@ -168,4 +197,47 @@ class LinuxDesktopNotifier:
             action_selected=None,
             backend="notify-send",
             supports_actions=False,
+        )
+
+    def _send_dunstify(self, binary: str, request: NotificationRequest) -> NotificationResult:
+        argv: list[str] = [binary, "-a", "Engineer OS", "-u", request.urgency]
+        has_actions = bool(request.actions)
+        if has_actions:
+            for action in request.actions:
+                argv.extend(["-A", f"{action.key},{action.label}"])
+            argv.extend(["-t", str(max(1, request.timeout_seconds) * 1000)])
+        argv.extend([request.title, request.body])
+
+        wait_seconds = max(10, request.timeout_seconds + 5) if has_actions else 10
+        res = self.runner(argv, wait_seconds)
+        if res.returncode == 124:
+            return NotificationResult(
+                delivered=True,
+                action_selected=None,
+                backend="dunstify",
+                supports_actions=True,
+            )
+        if res.returncode != 0:
+            return NotificationResult(
+                delivered=False,
+                backend="dunstify",
+                supports_actions=True,
+                error=(res.stderr or res.stdout).strip() or f"exit {res.returncode}",
+            )
+        if not has_actions:
+            return NotificationResult(
+                delivered=True,
+                action_selected=None,
+                backend="dunstify",
+                supports_actions=True,
+            )
+        selected = res.stdout.strip() or None
+        valid_keys = {a.key for a in request.actions}
+        if selected not in valid_keys:
+            selected = None
+        return NotificationResult(
+            delivered=True,
+            action_selected=selected,
+            backend="dunstify",
+            supports_actions=True,
         )

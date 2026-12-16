@@ -85,6 +85,8 @@ class ContextAndOperationsTest(unittest.TestCase):
         self.store = WorkspaceStore(self.ws.db_file, clock=self.clock)
 
     def test_context_assembly_enforces_budget_and_trust_boundaries(self) -> None:
+        self.store.create_objective("Finish migration validation", "2026-12-15", first_action="Run shadow query")
+        self.store.create_objective("Carried over objective", "2026-12-14")
         for i in range(12):
             self.store.create_responsibility(f"Responsibility #{i} " + ("x" * 120))
         # Unrelated workspace data must never leak
@@ -126,6 +128,22 @@ class ContextAndOperationsTest(unittest.TestCase):
                 self.store,
                 default_date=date(2026, 12, 15),
             )
+
+        # Missing owner / stakeholder on WaitingItem / Commitment defaults cleanly instead of failing
+        proposal = validate_operations(
+            {
+                "assistant_message": "Captured waiting item and commitment.",
+                "questions": ["Who owns the deployment approval?"],
+                "proposed_operations": [
+                    {"op": "CreateWaitingItem", "title": "Deployment approval"},
+                    {"op": "CreateCommitment", "title": "Share rollout notes"},
+                ],
+            },
+            self.store,
+            default_date=date(2026, 12, 15),
+        )
+        self.assertEqual(proposal.operations[0].params["owner"], "unspecified")
+        self.assertEqual(proposal.operations[1].params["stakeholder"], "unspecified")
 
     def test_capture_and_checkin_confirmation_and_graceful_fallback(self) -> None:
         with mock.patch.dict(os.environ, {"ENGINEER_OS_HOME": self.tmp.name}):

@@ -106,10 +106,10 @@ class AntigravityRuntimeAdapter:
             tmp_path = Path(tmpdir)
             argv: list[str] = [
                 binary,
-                "--print",
-                "-",
+                f"--print={prompt}",
                 "--output-format",
                 "json",
+                "--disable-slash-commands",
                 "--sandbox",
                 "--print-timeout",
                 f"{timeout_seconds}s",
@@ -122,7 +122,7 @@ class AntigravityRuntimeAdapter:
                 schema_file.chmod(0o600)
                 argv.extend(["--json-schema", str(schema_file)])
 
-            outcome = self._exec(argv, prompt, timeout_seconds, cwd)
+            outcome = self._exec(argv, None, timeout_seconds, cwd)
             raw_text = outcome.stdout.strip()
 
             if outcome.timed_out:
@@ -147,11 +147,32 @@ class AntigravityRuntimeAdapter:
             if json_schema is not None:
                 try:
                     loaded = json.loads(raw_text)
-                    if isinstance(loaded, dict) and isinstance(loaded.get("result"), str):
-                        loaded = json.loads(loaded["result"])
                     if not isinstance(loaded, dict):
                         raise ValueError("Expected JSON object output.")
-                    parsed = loaded
+                    if loaded.get("status") == "ERROR":
+                        return ExecutionResult(
+                            ok=False,
+                            provider=self.name,
+                            returncode=outcome.returncode,
+                            raw_output=raw_text,
+                            error=str(loaded.get("error") or "Antigravity returned status ERROR."),
+                        )
+                    if isinstance(loaded.get("structured_output"), dict):
+                        parsed = loaded["structured_output"]
+                    elif isinstance(loaded.get("response"), str) and loaded["response"].strip():
+                        candidate = json.loads(loaded["response"])
+                        if not isinstance(candidate, dict):
+                            raise ValueError("Expected JSON object in response.")
+                        parsed = candidate
+                    elif isinstance(loaded.get("result"), str) and loaded["result"].strip():
+                        candidate = json.loads(loaded["result"])
+                        if not isinstance(candidate, dict):
+                            raise ValueError("Expected JSON object in result.")
+                        parsed = candidate
+                    elif "conversation_id" not in loaded and "status" not in loaded:
+                        parsed = loaded
+                    else:
+                        raise ValueError("Missing structured_output or response JSON object in Antigravity output.")
                 except (json.JSONDecodeError, ValueError) as exc:
                     return ExecutionResult(
                         ok=False,
