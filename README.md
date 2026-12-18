@@ -2,6 +2,119 @@
 
 An open-source, local-first, agent-agnostic toolkit for software engineers combining portable skills, sub-agent profiles, and persistent scheduled workflows. Each skill has one canonical `SKILL.md`; vendor directories are installation targets, not sources of truth.
 
+## Examples
+
+Every capture below was produced from the bundled example inputs or a throwaway demo workspace. Expand a section to see the output and the commands that produce it.
+
+<details>
+<summary><b><code>eos today</code></b> — daily accountability snapshot in the terminal</summary>
+
+<br>
+
+<img src="docs/assets/examples/eos-today.png" alt="eos today output listing objectives, overdue commitments, waiting items, blockers, risks and responsibilities" width="760">
+
+```sh
+eos init
+eos responsibilities add "Database reliability" --priority high --next-action "Verify lag alert thresholds"
+eos projects add "Postgres 16 migration" --responsibility <resp-id> --due 2027-01-15
+eos commitments add "Share migration update" --stakeholder "Tech Lead" --due 2026-12-18 --project <project-id>
+eos waiting add "Staging capacity increase" --owner "Infra Team" --follow-up 2026-12-17 --project <project-id>
+eos objectives add "Finish failover runbook" --rank primary --first-action "Draft rollback section"
+eos blockers add "Staging DB snapshot missing" --escalation "Infra on-call" --objective <objective-id>
+eos risks add "Replication lag during cutover" --priority high --mitigation "Throttle writes for 10 min"
+eos today
+```
+
+Use `ENGINEER_OS_HOME=/some/tmp/dir eos ...` to try it in an isolated sandbox without touching your real workspace.
+
+</details>
+
+<details>
+<summary><b><code>eos web</code></b> — relationship graph, movement flow and activity ledger</summary>
+
+<br>
+
+<img src="docs/assets/examples/eos-web-dashboard.gif" alt="eos web dashboard cycling through the relationship graph, movement flow and activity ledger views" width="960">
+
+Movement flow (Sankey + daily swimlane):
+
+<img src="docs/assets/examples/eos-web-flow.png" alt="Lifecycle movement Sankey diagram and daily progression swimlane" width="960">
+
+Activity ledger (SQLite `audit_log`):
+
+<img src="docs/assets/examples/eos-web-ledger.png" alt="State transition ledger listing audit log entries" width="960">
+
+```sh
+eos web                           # http://127.0.0.1:8765/, opens your browser
+eos web --port 9000 --no-open     # pick a port, open it yourself
+eos --workspace work web          # explore a specific workspace
+```
+
+</details>
+
+<details>
+<summary><b><code>review-report</code></b> — PR review rendered into the canonical HTML report</summary>
+
+<br>
+
+<img src="docs/assets/examples/review-report.png" alt="Review report header with verdict, requirement coverage and reviewed pull requests" width="960">
+
+Section tour (coverage, findings, scope, relationships, gaps, sources, publish):
+
+<img src="docs/assets/examples/review-report-tour.gif" alt="Review report jumping through its sections" width="840">
+
+```sh
+python3 skills/review-report/scripts/render_review.py \
+  --input skills/review-report/references/example-review.json \
+  --output review.html
+xdg-open review.html
+```
+
+`--validate-only` checks the JSON and prints the metrics without writing HTML. The reviewer agent produces the JSON from a Jira ticket and its pull requests, then calls this helper.
+
+</details>
+
+<details>
+<summary><b><code>drawio-flow</code></b> — swimlane flow diagram from a JSON spec</summary>
+
+<br>
+
+<img src="docs/assets/examples/drawio-flow.png" alt="Swimlane flow of a pull request moving between author, CI pipeline and reviewer" width="720">
+
+```sh
+python3 skills/drawio-flow/scripts/drawio_flow.py render \
+  --input skills/drawio-flow/references/example-flow.json \
+  --output ~/diagrams/pr-flow.drawio \
+  --export png
+```
+
+The `.drawio` file opens in draw.io desktop, app.diagrams.net, Confluence and VS Code with every shape editable. `--export png|svg|pdf` needs the draw.io desktop CLI on `PATH`; with the snap build, keep `--output` in a non-hidden path under your home directory.
+
+</details>
+
+<details>
+<summary><b><code>infra-flow-sim</code></b> — discrete-event infrastructure simulation and interactive what-if page</summary>
+
+<br>
+
+<img src="docs/assets/examples/infra-flow-sim.png" alt="Interactive infra-flow-sim page showing parameter sliders, animated architecture flow diagram with drop badges, and pass/fail checks" width="960">
+
+Time-series charts (offered traffic, rejections/drops, latency p95, queue depth, adaptive concurrency limit, autoscaled pods, stream lag, and freshness):
+
+<img src="docs/assets/examples/infra-flow-sim-charts.png" alt="infra-flow-sim time-series charts over an 8-hour flash-sale window" width="960">
+
+```sh
+bun skills/infra-flow-sim/scripts/flowsim.ts validate skills/infra-flow-sim/references/example-storefront.yaml
+bun skills/infra-flow-sim/scripts/flowsim.ts simulate skills/infra-flow-sim/references/example-storefront.yaml --variant baseline --set db_replicas=2 --set gateway_rps=60
+bun skills/infra-flow-sim/scripts/flowsim.ts sweep skills/infra-flow-sim/references/example-storefront.yaml --param db_replicas=1..3 --param proxy_max=2,4,8
+bun skills/infra-flow-sim/scripts/flowsim.ts render skills/infra-flow-sim/references/example-storefront.yaml --out storefront.html
+xdg-open storefront.html
+```
+
+Requires `bun` on `PATH`. `render` bundles the same TypeScript discrete-event engine into a standalone HTML file with a Web Worker so moving any slider re-runs the simulation in the browser and compares checks against the unmodified variant.
+
+</details>
+
 ## Professional Accountability CLI (`eos`)
 
 Engineer OS includes a pure-Python 3.11+ CLI without external runtime dependencies. Install it globally in an isolated environment with `uv` (recommended), or run `./bin/eos` directly from the repository checkout:
