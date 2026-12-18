@@ -1,0 +1,37 @@
+{
+  "title": "Pull request review flow",
+  "direction": "TB",
+  "lanes": [
+    { "id": "author", "label": "Author", "color": "blue" },
+    { "id": "ci", "label": "CI pipeline", "color": "gray" },
+    { "id": "reviewer", "label": "Reviewer", "color": "green" }
+  ],
+  "nodes": [
+    { "id": "start", "label": "Change ready", "shape": "start", "lane": "author" },
+    { "id": "open", "label": "Open pull request", "lane": "author" },
+    { "id": "build", "label": "Build and run tests", "lane": "ci" },
+    { "id": "green", "label": "Checks pass?", "shape": "decision", "lane": "ci" },
+    { "id": "fix", "label": "Fix failures", "lane": "author" },
+    { "id": "review", "label": "Review against ticket", "shape": "subprocess", "lane": "reviewer",
+      "tooltip": "Uses the reviewer agent and the review-report skill" },
+    { "id": "approved", "label": "Approved?", "shape": "decision", "lane": "reviewer" },
+    { "id": "address", "label": "Address comments", "lane": "author" },
+    { "id": "report", "label": "Review report", "shape": "document", "lane": "reviewer" },
+    { "id": "merge", "label": "Merge to main", "lane": "author" },
+    { "id": "done", "label": "Done", "shape": "end", "lane": "author" }
+  ],
+  "edges": [
+    { "from": "start", "to": "open" },
+    { "from": "open", "to": "build" },
+    { "from": "build", "to": "green" },
+    { "from": "green", "to": "review", "label": "Yes" },
+    { "from": "green", "to": "fix", "label": "No" },
+    { "from": "fix", "to": "build", "label": "push" },
+    { "from": "review", "to": "approved" },
+    { "from": "review", "to": "report", "line": "dashed", "arrow": "none" },
+    { "from": "approved", "to": "address", "label": "No" },
+    { "from": "address", "to": "build", "label": "push" },
+    { "from": "approved", "to": "merge", "label": "Yes" },
+    { "from": "merge", "to": "done" }
+  ]
+}

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `drawio-flow` skill: `scripts/drawio_flow.py render` turns a validated JSON flow spec (nodes, edges, optional swimlanes, `TB`/`LR`) into an importable `.drawio` file with automatic layered layout, loop routing and optional PNG/SVG/PDF export through the draw.io desktop CLI; `check` validates any `.drawio` file, including compressed pages.
 - Local Web Dashboard (`eos web`):
   - Pure-stdlib loopback-only HTTP server (`web/server.py`) and graph/flow builder (`web/graph_data.py`) reading SQLite state and `audit_log`.
   - Interactive browser UI (`web/static/`) featuring Relationship & Stakeholder Graph (force-directed and layered hierarchy with pan/zoom/drag and neighborhood highlight), Movement Flow (clickable Sankey lifecycle ribbons + chronological daily swimlane), Activity Ledger table, multi-facet filter rail (search, time window, entity types, status, priority, person/stakeholder, unlinked toggle), and right-hand Entity Inspector with full audit history.
