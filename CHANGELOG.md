@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `infra-flow-sim` skill: seeded discrete-event infrastructure simulator (`scripts/flowsim.ts`) supporting `source`, `service` (fixed/adaptive concurrency, queues, rate limits, key limits, HPA autoscaling), `stream` (partitions, retention), `consumer` (batching, `commit`/`retry`/`block` failure policies), edges (sync/async/pub-sub, timeouts, retries, connection pools, circuit breakers), faults, guardrails, `validate`, `simulate`, `sweep`, `calibrate`, and `render` into a self-contained interactive HTML page with Web Worker re-simulation.
 - `drawio-flow` skill: `scripts/drawio_flow.py render` turns a validated JSON flow spec (nodes, edges, optional swimlanes, `TB`/`LR`) into an importable `.drawio` file with automatic layered layout, loop routing and optional PNG/SVG/PDF export through the draw.io desktop CLI; `check` validates any `.drawio` file, including compressed pages.
 - Local Web Dashboard (`eos web`):
   - Pure-stdlib loopback-only HTTP server (`web/server.py`) and graph/flow builder (`web/graph_data.py`) reading SQLite state and `audit_log`.

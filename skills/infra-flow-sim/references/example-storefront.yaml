@@ -1,0 +1,158 @@
+name: Storefront - flash sale night
+description: >
+  A fictional online shop. Read path: browser traffic -> API gateway (rate limit) -> catalog API (autoscaled)
+  -> Redis cache, and on a miss -> query proxy (adaptive concurrency limiter) -> Postgres read replicas.
+  Ingestion path: order events -> Kafka "orders" topic -> analytics loader (batched inserts) -> warehouse,
+  which rejects a batch that touches too many daily partitions. A backfill job can replay old orders onto the
+  live topic. All numbers are invented for the example.
+
+window:
+  start: "2026-11-27T16:00:00Z"
+  hours: 8
+  seed: 11
+  bucket_minutes: 15
+
+params:
+  web_rate: { value: 5, range: [1, 40], step: 0.5, unit: "/s", group: Traffic, calibrate: true, label: Baseline page requests, source: "calibrated to last year's sale" }
+  sale_multiplier: { value: 4, range: [1, 12], step: 0.5, unit: "x", group: Traffic, calibrate: true, label: "19:00 flash sale multiplier", source: "marketing forecast" }
+  cache_miss_ratio: { value: 0.3, range: [0, 1], step: 0.05, group: Traffic, label: Cache miss ratio, source: "Redis INFO" }
+
+  gateway_rps: { value: 25, range: [5, 200], step: 5, unit: "/s", group: Gateway, label: Gateway rate limit, source: "gateway config" }
+
+  api_pods: { value: 2, range: [1, 20], group: Catalog API, label: Starting pods, source: "deployment replicas" }
+  api_max_pods: { value: 12, range: [1, 40], group: Catalog API, label: HPA max pods, source: "HPA" }
+  api_concurrency: { value: 8, range: [1, 64], group: Catalog API, label: Workers per pod, source: "gunicorn workers x threads" }
+  api_timeout_s: { value: 3, range: [0.5, 30], step: 0.5, unit: s, group: Catalog API, label: API -> proxy timeout, source: "client config" }
+  api_retries: { value: 1, range: [0, 5], group: Catalog API, label: Retries on busy/timeout, source: "client config" }
+
+  proxy_pods: { value: 2, range: [1, 8], group: Query proxy, label: Proxy pods, source: "deployment replicas" }
+  proxy_target_s: { value: 0.5, range: [0.05, 5], step: 0.05, unit: s, group: Query proxy, label: Limiter target latency, source: "proxy config" }
+  proxy_min: { value: 1, range: [1, 32], group: Query proxy, label: Limiter min concurrency, source: "proxy config" }
+  proxy_max: { value: 4, range: [1, 64], group: Query proxy, label: Limiter max concurrency, source: "proxy config" }
+  proxy_queue: { value: limit, options: [limit, 16, 64, 256], group: Query proxy, label: Waiting queue, source: "proxy config" }
+
+  db_replicas: { value: 1, range: [1, 8], group: Postgres, label: Read replicas, source: "infra" }
+  db_slots: { value: 2, range: [1, 32], group: Postgres, label: Concurrent queries per replica, source: "pool size" }
+  db_p50_s: { value: 0.05, range: [0.005, 0.5], step: 0.005, unit: s, group: Postgres, label: Query p50, source: "pg_stat_statements" }
+  db_p95_s: { value: 0.4, range: [0.02, 2], step: 0.01, unit: s, group: Postgres, calibrate: true, label: Query p95, source: "pg_stat_statements" }
+
+  order_rate: { value: 1, range: [0.1, 20], step: 0.1, unit: "/s", group: Ingestion, label: Order events, source: "orders service metrics" }
+  backfill_rate: { value: 20, range: [0, 100], unit: "/s", group: Ingestion, label: Backfill replay rate, source: "backfill job" }
+  backfill_on_live_topic: { value: false, group: Ingestion, label: Backfill writes to the live topic, source: "backfill job config" }
+  publish_error_rate: { value: 0.0001, range: [0, 0.01], step: 0.0001, group: Ingestion, label: Producer drop rate, source: "producer logs" }
+  partitions: { value: 6, range: [1, 48], group: Ingestion, label: Topic partitions, source: "topic config" }
+  loader_pods: { value: 2, range: [1, 12], group: Ingestion, label: Loader pods, source: "deployment replicas" }
+  loader_batch: { value: 1000, range: [50, 10000], step: 50, group: Ingestion, label: Loader batch size, source: "loader config" }
+  loader_wait_s: { value: 15, range: [0.5, 120], step: 0.5, unit: s, group: Ingestion, label: Batch linger, source: "loader config" }
+  loader_policy: { value: commit, options: [commit, retry, block], group: Ingestion, label: On failed insert, source: "loader code" }
+  warehouse_max_partitions: { value: 100, range: [10, 1000], step: 10, group: Ingestion, label: Max partitions per insert, source: "warehouse setting" }
+
+variants:
+  last_sale:
+    description: "Last year's sale as observed: limiter target 0.25s, smaller spike"
+    params: { proxy_target_s: 0.25, sale_multiplier: 3.5 }
+  more_replicas:
+    description: "One more Postgres read replica"
+    params: { db_replicas: 2 }
+  bigger_queue:
+    description: "Proxy waiting queue decoupled from the limit"
+    params: { proxy_queue: 64 }
+  no_retries:
+    description: "API stops retrying the proxy"
+    params: { api_retries: 0 }
+  backfill_incident:
+    description: "Backfill replays old orders onto the live topic; loader commits failed batches"
+    params: { backfill_on_live_topic: true }
+  backfill_fixed:
+    description: "Same backfill, but the loader retries and keeps batches under the partition limit"
+    params: { backfill_on_live_topic: true, loader_policy: retry, loader_batch: 90 }
+
+nodes:
+  - { id: web, type: source, label: Browser traffic, rate: $web_rate,
+      hourly: [0.3, 0.2, 0.2, 0.2, 0.2, 0.3, 0.4, 0.6, 0.8, 0.9, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.5, 1.4, 1.1, 0.8, 0.5],
+      bursts: [{ at: "19:00", duration_s: 2700, multiplier: $sale_multiplier }],
+      ops: [{ name: product_page, weight: 0.7 }, { name: search, weight: 0.3 }] }
+
+  - { id: gateway, type: service, label: API gateway, kind: gateway, pods: 2, concurrency: 1000,
+      rate_limit: { rps: $gateway_rps, burst: 200 }, retry_after_s: 1, service_time: 0.001 }
+
+  - { id: catalog-api, type: service, label: Catalog API, kind: service, pods: $api_pods, concurrency: $api_concurrency,
+      queue_cap: 64, overflow_reason: overloaded, service_time: { dist: lognormal, p50: 0.01, p95: 0.04 },
+      autoscale: { min: $api_pods, max: $api_max_pods, target_utilization: 0.6, interval_s: 30, up_lag_s: 90, down_after_s: 900 },
+      cost_per_pod_hour: 0.12 }
+
+  - { id: cache, type: service, label: Redis cache, kind: cache, pods: 1, concurrency: 500, service_time: { dist: exp, mean: 0.001 } }
+
+  - id: query-proxy
+    type: service
+    label: Query proxy
+    kind: gateway
+    pods: $proxy_pods
+    concurrency:
+      adaptive: { start: $proxy_max, min: $proxy_min, max: $proxy_max, target_latency_s: $proxy_target_s, decrease: 0.3 }
+    queue_cap: $proxy_queue
+    overflow_reason: busy
+    service_time: 0.001
+
+  - id: postgres
+    type: service
+    label: Postgres read replicas
+    kind: datastore
+    replicas: $db_replicas
+    concurrency: $db_slots
+    queue_cap: 200
+    overflow_reason: too_many_connections
+    service_time: { dist: lognormal, p50: $db_p50_s, p95: $db_p95_s }
+    ops:
+      search: { dist: lognormal, p50: "=db_p50_s * 4", p95: "=db_p95_s * 3" }
+    cost_per_pod_hour: 0.5
+
+  - { id: orders, type: source, label: Order service events, rate: $order_rate,
+      bursts: [{ at: "19:00", duration_s: 2700, multiplier: $sale_multiplier }],
+      ops: [{ name: order, keys: 2 }] }
+  - { id: backfill, type: source, label: Order backfill job, rate: 0, steps: [{ at: "20:00", rate: $backfill_rate }, { at: "22:00", rate: 0 }],
+      ops: [{ name: replay, keys: 730 }] }
+  - { id: orders-topic, type: stream, label: "Kafka: orders", partitions: $partitions, retention_s: 259200 }
+  - { id: backfill-topic, type: stream, label: "Kafka: orders-backfill", partitions: $partitions, retention_s: 259200 }
+  - { id: loader, type: consumer, label: Analytics loader, pods: $loader_pods, max_records: $loader_batch,
+      max_wait_s: $loader_wait_s, service_time: 0.05,
+      on_failure: { policy: $loader_policy, attempts: 5, backoff_s: 2, max_backoff_s: 60, then: dlq },
+      cost_per_pod_hour: 0.1 }
+  - { id: backfill-loader, type: consumer, label: Backfill loader, pods: 1, max_records: 90, max_wait_s: 10,
+      service_time: 0.05, on_failure: { policy: retry, attempts: 5, backoff_s: 2, then: dlq } }
+  - { id: warehouse, type: service, label: Analytics warehouse, kind: datastore, pods: 1, concurrency: 8, queue_cap: 50,
+      overflow_reason: too_many_inserts, service_time: { dist: lognormal, p50: 0.4, p95: 1.5 }, per_record_s: 0.0002,
+      key_limit: { max_distinct: $warehouse_max_partitions, reason: too_many_partitions } }
+
+edges:
+  - { from: web, to: gateway }
+  - { from: gateway, to: catalog-api, timeout_s: 10 }
+  - { from: catalog-api, to: cache, timeout_s: 0.2 }
+  - { from: catalog-api, to: query-proxy, p: $cache_miss_ratio, timeout_s: $api_timeout_s,
+      retry: { attempts: $api_retries, backoff_s: 0.1, max_backoff_s: 2, on: [busy, timeout] } }
+  - { from: query-proxy, to: postgres, timeout_s: 10 }
+  - { from: orders, to: orders-topic, error_rate: $publish_error_rate }
+  - { from: backfill, to: orders-topic, enabled: $backfill_on_live_topic }
+  - { from: backfill, to: backfill-topic, enabled: "=!backfill_on_live_topic" }
+  - { from: orders-topic, to: loader }
+  - { from: backfill-topic, to: backfill-loader }
+  - { from: loader, to: warehouse, timeout_s: 60 }
+  - { from: backfill-loader, to: warehouse, timeout_s: 60 }
+
+observed:
+  - { metric: query-proxy.rejected.busy, value: 2500, variant: last_sale, from: "19:00", to: "20:00", note: "503 busy during last year's sale hour" }
+  - { metric: gateway.rejected.rate_limited, value: 6000, variant: last_sale, from: "19:00", to: "20:00", note: "429s during last year's sale hour" }
+  - { metric: web.latency.p95, value: 0.25, variant: last_sale, from: "16:00", to: "18:00", weight: 0.5, note: "Normal-afternoon page p95" }
+
+checks:
+  - { label: "Page p95 under 1s during the sale", metric: web.latency.p95, op: "<", value: 1, from: "19:00", to: "20:00" }
+  - { label: "Fewer than 1% of requests fail", metric: web.error_ratio, op: "<", value: 0.01 }
+  - { label: "Proxy busy under 1,000 in the sale hour", metric: query-proxy.rejected.busy, op: "<", value: 1000, from: "19:00", to: "20:00" }
+  - { label: "No orders lost in the loader", metric: loader.lost, op: "==", value: 0 }
+  - { label: "Order freshness p95 under 2 minutes", metric: loader.freshness.p95, op: "<", value: 120 }
+  - { label: "Compute cost under $10 for the evening", metric: total.cost, op: "<", value: 10 }
+
+guardrails:
+  - { expr: "query_proxy.pods * query_proxy.concurrency_max <= postgres.pods * postgres.concurrency * 4", message: "Proxy capacity should not exceed four times the database's query slots" }
+  - { expr: "api_timeout_s > proxy_target_s * 2", level: error, message: "The API timeout must leave room for the proxy's target latency" }
+  - { expr: "catalog_api__query_proxy.retry_attempts <= 2", message: "More than 2 retries multiplies load during overload" }
