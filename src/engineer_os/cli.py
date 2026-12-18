@@ -1076,6 +1076,40 @@ def _cmd_menu(ctx: CLIContext, args: argparse.Namespace) -> int:
     raise ConfigError(f"Unknown menu action: {action}")
 
 
+def _cmd_web(ctx: CLIContext, args: argparse.Namespace) -> int:
+    import webbrowser
+
+    from engineer_os.web.server import create_dashboard_server
+
+    _, cfg, _ = _open_workspace(ctx)
+    server = create_dashboard_server(
+        ctx.app_paths,
+        cfg.name,
+        host=args.host,
+        port=args.port,
+        clock=ctx.clock,
+    )
+    bound_host, bound_port = server.server_address[:2]
+    url = f"http://{bound_host}:{bound_port}/"
+    _emit(
+        ctx,
+        {"url": url, "workspace": cfg.name, "host": bound_host, "port": bound_port},
+        f"Engineer OS Web Dashboard running at {url} (workspace: {cfg.name})\nPress Ctrl+C to stop.",
+    )
+    if not args.no_open:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 # --- Parser builder ---
 
 
@@ -1383,6 +1417,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use deterministic rofi-only capture without opening an AI confirmation terminal.",
     )
 
+    # web
+    p_web = sub.add_parser(
+        "web",
+        parents=[common],
+        help="Start the local-only web dashboard for graph & movement exploration.",
+    )
+    p_web.add_argument("--host", default="127.0.0.1", help="Loopback bind host (default: 127.0.0.1).")
+    p_web.add_argument("--port", type=int, default=8765, help="Port to bind (default: 8765).")
+    p_web.add_argument("--no-open", action="store_true", help="Do not automatically open the browser.")
+
     return parser
 
 
@@ -1441,6 +1485,7 @@ def main(
         "status": _cmd_status,
         "doctor": _cmd_doctor,
         "menu": _cmd_menu,
+        "web": _cmd_web,
     }
     try:
         return handlers[args.command](ctx, args)

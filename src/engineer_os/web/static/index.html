@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engineer OS Workspace Graph</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-brand">
+      <h1 class="wordmark">Engineer OS</h1>
+      <label class="sr-only" for="workspace-select">Workspace</label>
+      <select id="workspace-select" class="select-compact" aria-label="Workspace"></select>
+    </div>
+
+    <nav class="segmented" role="tablist" aria-label="Dashboard view">
+      <button type="button" class="segmented-item is-active" role="tab" aria-selected="true" data-view="graph">Relationship graph</button>
+      <button type="button" class="segmented-item" role="tab" aria-selected="false" data-view="flow">Movement flow</button>
+      <button type="button" class="segmented-item" role="tab" aria-selected="false" data-view="ledger">Activity ledger</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="visible-summary" class="topbar-meta" aria-live="polite">Loading workspace...</span>
+      <button type="button" id="refresh-btn" class="btn-primary">Refresh</button>
+    </div>
+  </header>
+
+  <main class="workspace-shell">
+    <aside class="filter-rail" aria-label="Filters">
+      <details class="filter-drawer" open>
+        <summary class="filter-drawer-toggle">
+          <span>Filters</span>
+          <span id="active-filter-count" class="filter-count"></span>
+        </summary>
+
+        <div class="filter-body">
+          <div class="filter-group">
+            <label class="field-label" for="search-input">Search items or people</label>
+            <input id="search-input" type="search" class="text-input" placeholder="Title, ID, stakeholder..." autocomplete="off">
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="range-select">Time window</label>
+            <select id="range-select" class="select-input">
+              <option value="all">All time</option>
+              <option value="today">Today</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="status-select">Status</label>
+            <select id="status-select" class="select-input">
+              <option value="all">All statuses</option>
+              <option value="active">Open / In progress</option>
+              <option value="carried">Carried / Waiting</option>
+              <option value="blocked">Blocked / Overdue</option>
+              <option value="completed">Completed / Resolved</option>
+              <option value="dropped">Dropped / Cancelled</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="priority-select">Priority</label>
+            <select id="priority-select" class="select-input">
+              <option value="all">All priorities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="person-select">Person / Stakeholder</label>
+            <select id="person-select" class="select-input">
+              <option value="all">All people</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <div class="filter-group-head">
+              <span class="field-label">Entity types</span>
+              <button type="button" id="toggle-all-types" class="link-action">Toggle all</button>
+            </div>
+            <div id="type-checklist" class="type-checklist"></div>
+          </div>
+
+          <div class="filter-group filter-group-row">
+            <label class="checkbox-row" for="show-isolated">
+              <input id="show-isolated" type="checkbox" checked>
+              <span>Show unlinked items</span>
+            </label>
+          </div>
+
+          <div class="filter-footer">
+            <button type="button" id="reset-filters-btn" class="link-action">Reset all filters</button>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <section class="stage" aria-label="Workspace view">
+      <div id="error-banner" class="error-banner" hidden role="alert"></div>
+
+      <!-- View 1: Relationship & Stakeholder Graph -->
+      <div id="view-graph" class="view-panel is-active">
+        <div class="stage-toolbar">
+          <div class="segmented segmented-subtle" role="group" aria-label="Graph layout">
+            <button type="button" class="segmented-item is-active" data-layout="force">Force network</button>
+            <button type="button" class="segmented-item" data-layout="layered">Layered hierarchy</button>
+          </div>
+
+          <div class="graph-controls">
+            <label class="checkbox-row" for="show-edge-labels">
+              <input id="show-edge-labels" type="checkbox">
+              <span>Edge labels</span>
+            </label>
+            <div class="zoom-group" role="group" aria-label="Zoom controls">
+              <button type="button" id="zoom-out-btn" class="icon-btn" aria-label="Zoom out">-</button>
+              <button type="button" id="zoom-fit-btn" class="icon-btn icon-btn-wide">Fit</button>
+              <button type="button" id="zoom-in-btn" class="icon-btn" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="graph-canvas" aria-label="Interactive entity relationship graph"></canvas>
+          <div id="graph-empty" class="empty-state" hidden>
+            <h2>No items match these filters</h2>
+            <p>Broaden the time window, clear the search query, or enable additional entity types in the filter rail.</p>
+          </div>
+          <div id="graph-tooltip" class="graph-tooltip" hidden></div>
+        </div>
+      </div>
+
+      <!-- View 2: Movement Flow (How Things Went) -->
+      <div id="view-flow" class="view-panel" hidden>
+        <div class="flow-scroll">
+          <section class="flow-section">
+            <div class="section-head">
+              <div>
+                <h2>Lifecycle movement</h2>
+                <p class="section-note">Click any flow ribbon to isolate those items in the daily swimlane below.</p>
+              </div>
+              <button type="button" id="clear-flow-filter" class="link-action" hidden>Clear ribbon selection</button>
+            </div>
+            <div id="sankey-container" class="sankey-container"></div>
+          </section>
+
+          <section class="flow-section">
+            <div class="section-head">
+              <div>
+                <h2>Daily progression swimlane</h2>
+                <p class="section-note">Chronological track of objectives, carry-forwards, commitments, blockers, and checkpoint runs.</p>
+              </div>
+              <span id="swimlane-count" class="muted-meta"></span>
+            </div>
+            <div id="swimlane-container" class="swimlane-container"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- View 3: Activity & Audit Ledger -->
+      <div id="view-ledger" class="view-panel" hidden>
+        <div class="ledger-scroll">
+          <div class="section-head">
+            <div>
+              <h2>State transition ledger</h2>
+              <p class="section-note">Every confirmed creation, status change, carry-forward, and follow-up recorded in SQLite.</p>
+            </div>
+            <span id="ledger-count" class="muted-meta"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th scope="col">Timestamp</th>
+                  <th scope="col">Entity</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Actor</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="inspector" class="inspector" aria-label="Selected item details" hidden>
+      <div class="inspector-head">
+        <h2 id="inspector-title">Item details</h2>
+        <button type="button" id="inspector-close" class="icon-btn" aria-label="Close inspector">x</button>
+      </div>
+      <div id="inspector-body" class="inspector-body"></div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

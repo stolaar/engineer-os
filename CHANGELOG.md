@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Local Web Dashboard (`eos web`):
+  - Pure-stdlib loopback-only HTTP server (`web/server.py`) and graph/flow builder (`web/graph_data.py`) reading SQLite state and `audit_log`.
+  - Interactive browser UI (`web/static/`) featuring Relationship & Stakeholder Graph (force-directed and layered hierarchy with pan/zoom/drag and neighborhood highlight), Movement Flow (clickable Sankey lifecycle ribbons + chronological daily swimlane), Activity Ledger table, multi-facet filter rail (search, time window, entity types, status, priority, person/stakeholder, unlinked toggle), and right-hand Entity Inspector with full audit history.
 - Desktop ergonomics quick win:
   - Added `dunstify` actionable notification backend (`-A key,Label`) in `interaction/notifications.py`, automatically selected when `notify-send` lacks `--action`/`--wait` (e.g. `libnotify` 0.7.9).
   - Added `rofi` / `zenity` desktop launcher (`interaction/menu.py`) and `eos menu` CLI (`--action capture|morning|midday|shutdown|today|toggle-pause`, `--kind`, `--backend`) for zero-terminal quick capture and one-hotkey check-ins.

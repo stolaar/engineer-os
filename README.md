@@ -57,6 +57,15 @@ bindsym $mod+e exec --no-startup-id eos menu
 bindsym $mod+Shift+e exec --no-startup-id eos menu --action capture
 ```
 
+### Local Web Dashboard (`eos web`)
+
+Explore entity relationships, stakeholder links, lifecycle movement (Sankey + daily swimlane), and the SQLite `audit_log` ledger in a local-only browser UI (`127.0.0.1`):
+
+```sh
+eos web                 # starts on http://127.0.0.1:8765/ and opens your browser
+eos web --port 9000 --no-open
+```
+
 ### AI Runtimes, Privacy & Local Data Control
 
 Engineer OS reuses your existing authenticated AI coding CLIs over their official interfaces (`antigravity` default, `codex`, `claude`) and works completely without AI (`--no-ai` or `provider = "none"`).

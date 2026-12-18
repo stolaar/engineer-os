@@ -26,6 +26,9 @@ eos = "engineer_os.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"engineer_os.web" = ["static/*"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py311"
