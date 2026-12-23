@@ -1,0 +1,35 @@
+{
+  "name": "app.example.com",
+  "server_names": ["app.example.com", "www.app.example.com"],
+  "mode": "proxy",
+  "listen_http": 80,
+  "ipv6": true,
+  "upstream": "http://127.0.0.1:8080",
+  "websocket": true,
+  "client_max_body_size": "20m",
+  "proxy_read_timeout": "60s",
+  "tls": {
+    "enabled": true,
+    "port": 443,
+    "cert": "/etc/letsencrypt/live/app.example.com/fullchain.pem",
+    "key": "/etc/letsencrypt/live/app.example.com/privkey.pem",
+    "http2": true,
+    "redirect_http": true,
+    "hsts": true
+  },
+  "headers": {
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff"
+  },
+  "locations": [
+    {
+      "path": "= /healthz",
+      "return": {
+        "code": 200,
+        "body": "ok"
+      }
+    }
+  ],
+  "access_log": "/var/log/nginx/app.example.com.access.log",
+  "error_log": "/var/log/nginx/app.example.com.error.log"
+}

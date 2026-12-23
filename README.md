@@ -266,6 +266,11 @@ user_id = "..."       # optional; numeric Discord user id pinged with --mention-
 [work.bitbucket]
 email = "..."         # Atlassian account email
 api_token = "..."     # Bitbucket API token with scopes read:pullrequest:bitbucket and write:pullrequest:bitbucket; used by review-report's publish_server.py
+
+[personal.porkbun]
+api_key = "pk1_..."
+secret_api_key = "sk1_..."
+allowed_domains = "example.com,mysite.dev"  # optional; comma-separated root domain allowlist
 ```
 
 ### Review comment publish service

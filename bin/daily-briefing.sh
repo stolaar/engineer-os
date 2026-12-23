@@ -1,4 +1,4 @@
-#!/usr/bin/zsh
+#!/usr/bin/bash
 
 set -euo pipefail
 
@@ -68,6 +68,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+
 pos_index=1
 if [[ -z "$EMAIL" && $pos_index -le ${#POSITIONAL[@]} ]]; then
   EMAIL="${POSITIONAL[$pos_index]}"
@@ -92,7 +93,9 @@ if [[ -z "$EMAIL" ]]; then
   exit 1
 fi
 
-if [[ ! "$EMAIL" =~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' ]]; then
+EMAIL_REGEX='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+
+if [[ ! "$EMAIL" =~ $EMAIL_REGEX ]]; then
   echo "Error: invalid email address: ${EMAIL}" >&2
   usage
   exit 1

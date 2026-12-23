@@ -106,7 +106,7 @@ class CredentialsTest(unittest.TestCase):
 
 class CopiesTest(unittest.TestCase):
     def test_every_skill_carries_an_identical_copy(self) -> None:
-        self.assertEqual(len(COPIES), 5)
+        self.assertEqual(len(COPIES), 6)
         contents = {path.read_text(encoding="utf-8") for path in COPIES}
         self.assertEqual(len(contents), 1, [str(path) for path in COPIES])
 
